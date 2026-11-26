@@ -82,40 +82,40 @@ Exported from `@orkestrel/scaffold`, and reachable from
 
 #### Interfaces
 
-| Name                    | Kind      | Signature                                                                                                                                                                                                                                                  | Summary                                                                                           |
-| ----------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `AppDefinition`         | interface | `{ configs, project, entry? }`                                                                                                                                                                                                                             | Describes the configuration and runtime-entry settings one private `app` environment contributes. |
-| `ArtifactBase`          | interface | `{ path, group, ownership, environment? }`                                                                                                                                                                                                                 | Describes the fields every planned file carries.                                                  |
-| `ArtifactTemplateSet`   | interface | `{ source, tests, docs, guides, orchestration }`                                                                                                                                                                                                           | Represents the source, test, document, guide, and service template text.                          |
-| `Audit`                 | interface | `{ findings, questions }`                                                                                                                                                                                                                                  | Represents the whole comparison of a plan against a target's current content.                     |
-| `Blueprint`             | interface | `{ name, description?, keywords, src, app, extensions, styles, themes, dependencies, peers, extras, version, engines, overrides, bin, setup, guides, integration, conformance, tree, service, vendors, studies, global, showcase, journey, base, skills }` | Represents the closed, JSON-serializable workspace specification.                                 |
-| `BrowserExtension`      | interface | `{ surface, name, axes }`                                                                                                                                                                                                                                  | Represents a browser framework and its physically occupied axes.                                  |
-| `CompileFailure`        | interface | `{ code, message }`                                                                                                                                                                                                                                        | Represents the coded reason one compile stage failed.                                             |
-| `CompileRecord`         | interface | `{ stage, input, output, failure? }`                                                                                                                                                                                                                       | Holds the input and output snapshot of one compile stage.                                         |
-| `CompilerInterface`     | interface | `{ emitter, compile(), audit(), destroy() }`                                                                                                                                                                                                               | Describes the compilation contract: pure, synchronous, and host-independent.                      |
-| `CompilerOptions`       | interface | `{ on?, error? }`                                                                                                                                                                                                                                          | Represents the options for the compiler.                                                          |
-| `ConfigTemplateSet`     | interface | `{ root, factories, tsconfigs, vites, browsers, commands }`                                                                                                                                                                                                | Represents the configuration template text, grouped by the artifact each template builds.         |
-| `ContentArtifact`       | interface | `{ origin, content, hex?, source? }`                                                                                                                                                                                                                       | Represents a text file produced by the template or computed compilation path.                     |
-| `Dependency`            | interface | `{ name, range, optional? }`                                                                                                                                                                                                                               | Represents one runtime `@orkestrel/*` dependency of a generated workspace.                        |
-| `DependencyPinSet`      | interface | `{ runtime, development }`                                                                                                                                                                                                                                 | Describes the runtime and development sections a range-writing operation may change.              |
-| `FrameworkDefinition`   | interface | `{ plugin, checker, suffixes, refused, dependencies }`                                                                                                                                                                                                     | Describes the tooling and package boundaries a browser framework contributes.                     |
-| `HostArtifact`          | interface | `{ origin, ownership, source?, pointer?, hex?, content? }`                                                                                                                                                                                                 | Represents a file byte-copied from the vendored data root, planned before its bytes are read.     |
-| `HydratedArtifact`      | interface | `{ origin, ownership, source?, hex, content? }`                                                                                                                                                                                                            | Represents a vendored file whose exact bytes have been read, so its content can be compared.      |
-| `ManifestDependencySet` | interface | `{ runtime, development, peer }`                                                                                                                                                                                                                           | Describes the runtime, development, and peer sections read from an existing package manifest.     |
-| `ManifestEdit`          | interface | `{ start, end, text }`                                                                                                                                                                                                                                     | Represents one in-place replacement of manifest text.                                             |
-| `ManifestEntrySet`      | interface | `{ bin, files, exports }`                                                                                                                                                                                                                                  | Describes the `bin`, `files`, and `exports` entries a manifest carries.                           |
-| `ManifestRegionSet`     | interface | `{ pins, scripts, additions?, overrides?, entries? }`                                                                                                                                                                                                      | Describes the manifest regions a writing operation may change.                                    |
-| `ManifestScript`        | interface | `{ name, command, accepted }`                                                                                                                                                                                                                              | Represents one manifest script a region-writing operation may replace.                            |
-| `ManifestToken`         | interface | `{ text, index, depth, value }`                                                                                                                                                                                                                            | Represents one string or object brace found in manifest text.                                     |
-| `Override`              | interface | `{ path, content }`                                                                                                                                                                                                                                        | Represents one artifact override.                                                                 |
-| `Plan`                  | interface | `{ blueprint, groups, artifacts, hash? }`                                                                                                                                                                                                                  | Holds the compiled, ordered artifact list and the selection it covers.                            |
-| `PlanSummary`           | interface | `{ name, src, app, groups, host, template, computed }`                                                                                                                                                                                                     | Represents the tally of one plan by artifact origin.                                              |
-| `Question`              | interface | `{ field, message, blocking, candidates? }`                                                                                                                                                                                                                | Represents one validation issue raised against a blueprint or a plan.                             |
-| `CompileResult`         | interface | `{ plan?, questions, stages }`                                                                                                                                                                                                                             | Represents the replayable outcome of one compile.                                                 |
-| `SrcDefinition`         | interface | `{ configs, project, path, formats }`                                                                                                                                                                                                                      | Describes the build and export settings one published `src` environment contributes.              |
-| `StylesExtension`       | interface | `{ surface, name }`                                                                                                                                                                                                                                        | Represents a named sheet face under `src/<name>`.                                                 |
-| `ToolchainHold`         | interface | `{ framework, range, reason }`                                                                                                                                                                                                                             | Represents one foreign tool range required by a browser framework.                                |
-| `ViteMachinery`         | interface | `{ browser, frameworks, output, showcase }`                                                                                                                                                                                                                | Names which host-specific pipelines a generated root Vite configuration carries.                  |
+| Name                    | Kind      | Signature                                                                                                                                                                                                                                                             | Summary                                                                                           |
+| ----------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `AppDefinition`         | interface | `{ configs, project, entry? }`                                                                                                                                                                                                                                        | Describes the configuration and runtime-entry settings one private `app` environment contributes. |
+| `ArtifactBase`          | interface | `{ path, group, ownership, environment? }`                                                                                                                                                                                                                            | Describes the fields every planned file carries.                                                  |
+| `ArtifactTemplateSet`   | interface | `{ source, tests, docs, guides, orchestration }`                                                                                                                                                                                                                      | Represents the source, test, document, guide, and service template text.                          |
+| `Audit`                 | interface | `{ findings, questions }`                                                                                                                                                                                                                                             | Represents the whole comparison of a plan against a target's current content.                     |
+| `Blueprint`             | interface | `{ name, description?, keywords, src, app, extensions, styles, themes, dependencies, peers, extras, version, engines, overrides, bin, setup, guides, integration, conformance, tree, service, vendors, studies, global, isolation, showcase, journey, base, skills }` | Represents the closed, JSON-serializable workspace specification.                                 |
+| `BrowserExtension`      | interface | `{ surface, name, axes }`                                                                                                                                                                                                                                             | Represents a browser framework and its physically occupied axes.                                  |
+| `CompileFailure`        | interface | `{ code, message }`                                                                                                                                                                                                                                                   | Represents the coded reason one compile stage failed.                                             |
+| `CompileRecord`         | interface | `{ stage, input, output, failure? }`                                                                                                                                                                                                                                  | Holds the input and output snapshot of one compile stage.                                         |
+| `CompilerInterface`     | interface | `{ emitter, compile(), audit(), destroy() }`                                                                                                                                                                                                                          | Describes the compilation contract: pure, synchronous, and host-independent.                      |
+| `CompilerOptions`       | interface | `{ on?, error? }`                                                                                                                                                                                                                                                     | Represents the options for the compiler.                                                          |
+| `ConfigTemplateSet`     | interface | `{ root, factories, tsconfigs, vites, browsers, commands }`                                                                                                                                                                                                           | Represents the configuration template text, grouped by the artifact each template builds.         |
+| `ContentArtifact`       | interface | `{ origin, content, hex?, source? }`                                                                                                                                                                                                                                  | Represents a text file produced by the template or computed compilation path.                     |
+| `Dependency`            | interface | `{ name, range, optional? }`                                                                                                                                                                                                                                          | Represents one runtime `@orkestrel/*` dependency of a generated workspace.                        |
+| `DependencyPinSet`      | interface | `{ runtime, development }`                                                                                                                                                                                                                                            | Describes the runtime and development sections a range-writing operation may change.              |
+| `FrameworkDefinition`   | interface | `{ plugin, checker, suffixes, refused, dependencies }`                                                                                                                                                                                                                | Describes the tooling and package boundaries a browser framework contributes.                     |
+| `HostArtifact`          | interface | `{ origin, ownership, source?, pointer?, hex?, content? }`                                                                                                                                                                                                            | Represents a file byte-copied from the vendored data root, planned before its bytes are read.     |
+| `HydratedArtifact`      | interface | `{ origin, ownership, source?, hex, content? }`                                                                                                                                                                                                                       | Represents a vendored file whose exact bytes have been read, so its content can be compared.      |
+| `ManifestDependencySet` | interface | `{ runtime, development, peer }`                                                                                                                                                                                                                                      | Describes the runtime, development, and peer sections read from an existing package manifest.     |
+| `ManifestEdit`          | interface | `{ start, end, text }`                                                                                                                                                                                                                                                | Represents one in-place replacement of manifest text.                                             |
+| `ManifestEntrySet`      | interface | `{ bin, files, exports }`                                                                                                                                                                                                                                             | Describes the `bin`, `files`, and `exports` entries a manifest carries.                           |
+| `ManifestRegionSet`     | interface | `{ pins, scripts, additions?, overrides?, entries? }`                                                                                                                                                                                                                 | Describes the manifest regions a writing operation may change.                                    |
+| `ManifestScript`        | interface | `{ name, command, accepted }`                                                                                                                                                                                                                                         | Represents one manifest script a region-writing operation may replace.                            |
+| `ManifestToken`         | interface | `{ text, index, depth, value }`                                                                                                                                                                                                                                       | Represents one string or object brace found in manifest text.                                     |
+| `Override`              | interface | `{ path, content }`                                                                                                                                                                                                                                                   | Represents one artifact override.                                                                 |
+| `Plan`                  | interface | `{ blueprint, groups, artifacts, hash? }`                                                                                                                                                                                                                             | Holds the compiled, ordered artifact list and the selection it covers.                            |
+| `PlanSummary`           | interface | `{ name, src, app, groups, host, template, computed }`                                                                                                                                                                                                                | Represents the tally of one plan by artifact origin.                                              |
+| `Question`              | interface | `{ field, message, blocking, candidates? }`                                                                                                                                                                                                                           | Represents one validation issue raised against a blueprint or a plan.                             |
+| `CompileResult`         | interface | `{ plan?, questions, stages }`                                                                                                                                                                                                                                        | Represents the replayable outcome of one compile.                                                 |
+| `SrcDefinition`         | interface | `{ configs, project, path, formats }`                                                                                                                                                                                                                                 | Describes the build and export settings one published `src` environment contributes.              |
+| `StylesExtension`       | interface | `{ surface, name }`                                                                                                                                                                                                                                                   | Represents a named sheet face under `src/<name>`.                                                 |
+| `ToolchainHold`         | interface | `{ framework, range, reason }`                                                                                                                                                                                                                                        | Represents one foreign tool range required by a browser framework.                                |
+| `ViteMachinery`         | interface | `{ browser, frameworks, output, showcase }`                                                                                                                                                                                                                           | Names which host-specific pipelines a generated root Vite configuration carries.                  |
 
 | Name                | Kind      | Signature                                     | Summary                                                                                            |
 | ------------------- | --------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -179,6 +179,7 @@ Exported from `@orkestrel/scaffold`, and reachable from
 | `HOST_PATHS`                      | const | `readonly string[]`                                                                               | Lists the paths a target receives from the vendored data root, frozen.                                                                                                                 |
 | `INTEGRATION_TEST_PATH`           | const | `"tests/integration.test.ts"`                                                                     | Names the cross-environment composition proof whose presence makes a workspace `integration`.                                                                                          |
 | `INVALID_PATH_CHARACTER_PATTERN`  | const | `RegExp`                                                                                          | Matches the visible characters a target-relative path and a Markdown path cell both forbid.                                                                                            |
+| `ISOLATION_SETUP_PATH`            | const | `"tests/setupIsolation.ts"`                                                                       | Names the browser-isolation guard module whose presence makes a workspace `isolation`.                                                                                                 |
 | `JOURNEY_CONFIG_PATH`             | const | `"configs/app/vite.journey.config.ts"`                                                            | Names the Vite wrapper whose presence makes a workspace `journey`.                                                                                                                     |
 | `MANIFEST_KEY_ORDER`              | const | `readonly string[]`                                                                               | Lists the top-level manifest keys in the order a compiled manifest emits them.                                                                                                         |
 | `MANIFEST_PATH`                   | const | `"package.json"`                                                                                  | Names the manifest path every compiler plan emits with birth ownership.                                                                                                                |
@@ -628,10 +629,15 @@ the target's own package. The result carries an explanatory `note` and omits `me
 claims no version provenance, and exits `1`.
 
 For `new`, `repair`, `catalog`, and `overwrite`, authoritative absence on a version surface never
-selects `floor`. A registry `404` or a packument with no admitted version stays a `FETCH` refusal,
-because writing a version the registry says is absent produces an uninstallable manifest. `audit`
-turns release absence into questions and returns its audit result. Transport faults, timeouts, rate
-refusals, byte-bound refusals, and integrity refusals can select the floor.
+selects `floor`, and no verb writes a range for a package the registry says is absent, because that
+range produces an uninstallable manifest. `repair`, `overwrite`, and `catalog` keep the declared
+`dependencies` or `devDependencies` range of an `@orkestrel` package that the registry answers
+`404` for or the organization catalog does not list, byte for byte, re-pin every other declaration,
+name the kept package on standard error, carry its release row with `lookup: 'missing'`, and exit
+`1`. Every other absence stays a `FETCH` refusal: a packument with no admitted version, a `404` for
+a package outside the fleet, and a `404` for a package `new` would declare. `audit` turns release
+absence into questions and returns its audit result. Transport faults, timeouts, rate refusals,
+byte-bound refusals, and integrity refusals can select the floor.
 
 The guide surface is the per-row exception to whole-surface fallback, for absence as well as for
 faults. A foreign guide the host could not serve — a failed read, or the `404` a published package
@@ -728,8 +734,8 @@ in `src/bin/*.ts` and refuses a relative import of `src/core` or `src/server` fr
 would bundle a second copy of the environment. The distribution proof reads `dist/bin` as its own
 face and reports a library source copied into it. The gate refuses a module whose `./<name>`
 subpath another planned subpath takes, such as `src/bin/server.ts` beside `src/server`, and names
-both. A consumer loads a module by its subpath, as `--reporter=@orkestrel/test/reporter` loads the
-`reporter` module of `@orkestrel/test`.
+both. A consumer loads a module by its subpath: in a package named `@orkestrel/sample`,
+`src/bin/reporter.ts` publishes `./reporter`, which `--reporter=@orkestrel/sample/reporter` loads.
 
 When an existing workspace adds a `src/bin` module, `overwrite` writes every row its manifest
 lacks: `exports["./<name>"]`, `dist/bin` in `files`, `check:src:bin`, `build:src:bin`, and
@@ -762,7 +768,8 @@ structural facts take no creation option. Add a root `tests/setup*.test.ts` proo
 `tests/conformance.test.ts` for `conformance`, `tests/tree.test.ts` for `tree`,
 `tests/setupService.ts` for `service`, an
 exact-case `*.test.ts` file beneath `tests/studies`, outside any `node_modules` or `.git` directory,
-for `studies`, `tests/setupGlobal.ts` for `global`, `configs/app/vite.journey.config.ts` for `journey`, and
+for `studies`, `tests/setupGlobal.ts` for `global`, `tests/setupIsolation.ts` for `isolation`,
+`configs/app/vite.journey.config.ts` for `journey`, and
 `configs/agents/tsconfig.skills.json` for `skills`; reading verbs detect each exact-case file and
 register its fixed machinery. An explicitly supplied
 plan with `vendors` owns and protects the birth-owned `scripts/service.sh` inventory skeleton.
@@ -935,8 +942,8 @@ files: each direct `src/bin` module adds its name to `bin`, each root `tests/set
 `tests/setupService.ts` selects `service`,
 any exact-case `*.test.ts` file beneath `tests/studies`, nested or direct, outside any
 `node_modules` or `.git` directory, which Vitest's default exclude never collects, selects
-`studies`, `tests/setupGlobal.ts` selects `global`, `configs/app/vite.journey.config.ts` selects `journey`,
-and `configs/agents/tsconfig.skills.json` selects `skills`. A containing directory does not select
+`studies`, `tests/setupGlobal.ts` selects `global`, `tests/setupIsolation.ts` selects `isolation`,
+`configs/app/vite.journey.config.ts` selects `journey`, and `configs/agents/tsconfig.skills.json` selects `skills`. A containing directory does not select
 any of those facts by itself: `tests/studies/types.ts`, a case-folded `tests/Studies` directory, and
 the harness module `tests/setupStudy.ts` select no `studies`. `tests/distribution.test.ts` selects nothing: the published `src`
 axis and the sheet faces the target ships already decide the `distribution` project, and the file is
@@ -1266,7 +1273,7 @@ standard error, so a piped value is never polluted.
 | Verb        | Value                                                                                                                                                          |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `new`       | `MaterializeResult` — `target`, `written`, `skipped`, `removed` — plus `provenance`                                                                            |
-| `audit`     | `Audit` — `findings` and `questions` — plus `releases` and `provenance`; findings carry `ownership`                                                            |
+| `audit`     | `Audit` — `findings` and `questions` — plus `releases` and `provenance`, which carries `guides` when mirrors were compared; findings carry `ownership`         |
 | `surface`   | `owners` with each owner's `source`, `collisions` with each entry's `standing` (`error`, `recorded`, or `closed`), and `provenance` with `guides` and `record` |
 | `repair`    | `MaterializeResult` plus `audit`, the terminal audit taken after the write, `releases`, and `provenance`                                                       |
 | `catalog`   | `MaterializeResult` plus `mirrors`, `provenance`, optional `membership` with `entries`, `dropped`, and `releases`, and an explanatory `note` on a partial run  |
@@ -1396,6 +1403,18 @@ setup, as it gives `src:browser` and `integration`. A browser proof cannot start
 inside the browser, so it reads what that module provides through the Vitest `inject` function.
 The Node `setup` project takes no global setup.
 
+An `isolation` workspace serves its `src:browser` and `app:browser` test pages with the `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` response headers, and appends the `tests/setupIsolation.ts` guard to their `setupFiles`. A package opts in by adding `tests/setupIsolation.ts` holding the guard that the `ARTIFACT_TEMPLATES.tests.isolation` template carries; no verb writes it, `new` never sets the fact, and `repair` and `overwrite` set it only when the exact-case file exists. Scaffold then keeps the file as birth-owned and plans the headers. The guard reads as follows.
+
+```ts
+if (!globalThis.crossOriginIsolated) {
+	throw new Error(
+		'The tester page is not cross-origin isolated: src:browser and app:browser must serve Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp.',
+	)
+}
+```
+
+The fact serves a package whose browser tests need `SharedArrayBuffer` or another cross-origin-isolated capability, because the guard throws in a test page that is not isolated. `app:vue`, each `journey:<variant>` project, and the showcase keep both headers through the spread of `appBrowser`. An application that opts in serves its development and showcase pages isolated as well, because `dev` runs `configs/app/vite.browser.config.ts`, which is `defineConfig(appBrowser())`. Under the fact, a cross-origin load in any of those pages fails without a `Cross-Origin-Resource-Policy` or CORS response header, so select it only where the package's browser pages load no such resource unprepared. The `isolation` fact with neither `src:browser` nor `app:browser` raises a non-blocking question and renders no headers.
+
 The browser setup project applies the Vue single-file-component transform only when the workspace
 carries the `vue` browser extension on an axis whose selection includes `browser`, and then adds
 `vue` to its `optimizeDeps.include`, so your `tests/setupBrowser.ts` module and its paired proof
@@ -1498,13 +1517,18 @@ scaffold creates it when absent and preserves your edits during `repair`. It imp
 at 1280 × 800 and `compact` at 390 × 844 without a theme. Rename and extend those variants for
 your application; apply themes through the application's interface in your tests.
 
-The wrapper registers `journey:<name>` for each variant through the root factory. Each app-side
+The wrapper is one `buildCaptureWrapper` call from `@orkestrel/capture/server`, whose `project`
+option builds each variant's project through the root factory as `appJourney(variant, mode,
+override)`. It declares the owner `pages:arrival`, the first variant `desktop`, the final case
+`closes the run`, the evidence root `tmp/captures/states`, the integrity inputs, the shared and
+test sources, and one scoped `states` portfolio; extend the owner list with every owner path your
+journey cases carry. The wrapper registers `journey:<name>` for each variant. Each app-side
 browser face also receives `journey:<name>` as `capture journey --mode <name>` and `capture:<name>`
 as `capture frames --mode <name>`. Each project
 collects the integration suite of the application the Vite mode selects, sets the variant
-viewport, and provides `variant`
-as its name, `variants` as the declared list, and `capture` as a boolean. The root configuration
-reads `process.env.CAPTURE === '1'` for that boolean. The generated `test:journey` script runs
+viewport, and receives the values the `CaptureProvided` type of `@orkestrel/capture` declares,
+`variant`, `variants`, and `capture` among them, through the override the factory passes. The
+factory reads the `CAPTURE` variable, and the root configuration reads none. The generated `test:journey` script runs
 `vitest run --config configs/app/vite.journey.config.ts --no-cache --reporter=dot`, and the generated
 `test` chain runs it after the application projects only in a private workspace. In a publishing
 workspace, application and journey suites run on demand outside release gates and chains.
@@ -1519,9 +1543,11 @@ or a colon-delimited owner path declared by the wrapper. Narrow with `--variant 
 `--case <exact-full-name>`; frames also accept `--state <name>`. Replace the selector with
 `--changed <ref>` and inspect `--plan` before executing the changed set. The package refuses
 shared changes that cannot be narrowed and prints the explicit whole-suite command.
-The application wires the wrapper's discovery, tags, portfolios, registry, selection request,
-and final-case records to the capture protocol before running these commands. Scaffold seeds
-the dependency and scripts; it defines no application owner or state registry.
+The wrapper factory answers discovery, reads the selection request, derives the owner tags, and
+mounts the progress plugin of `@orkestrel/test`, and the seeded arrival journey writes each run
+record in its final case, so `capture registry` and `npm run capture -- all` run on a workspace
+as `new` creates it. Each further screen adds its owner to the wrapper and its states to the
+journey that places them.
 
 The generated browser resolver and gate cover Chromium alone. The emitted `configs/browsers.ts` doc
 block states the condition that reopens engine selection, and is that condition's one home.
@@ -1741,12 +1767,12 @@ page carrying a repeated or malformed stamp, and a page whose head does not clos
 
 The journey follows the same modes. The birth-owned `configs/app/vite.journey.config.ts` wrapper
 keeps your variant list and passes the Vite mode to the root
-`appJourney(variant, variants, mode?, override?)` factory, which selects the application through
+`appJourney(variant, mode?, override?)` factory, which selects the application through
 `resolveApplication` as well. Each variant project collects
-`tests/app/<application>/integration.test.ts` alone, sets the variant viewport, and provides
-`variant`, `variants`, and `capture`. The factory merges an optional `UserConfig` override last,
-through `mergeOverride`, so a wrapper changes only the fields it names and the project keeps its
-include and exclude replacement, viewport, commands, and plugin rules. The manifest runs `test:journey` for the base
+`tests/app/<application>/integration.test.ts` alone and sets the variant viewport. The factory
+merges an optional `UserConfig` override last, through `mergeOverride`, so the capture wrapper
+factory's override adds its owner tags, its provided values, and its `readCaptureFrames` command,
+and the project keeps its include and exclude replacement, viewport, commands, and plugin rules. The manifest runs `test:journey` for the base
 application and `test:journey:<framework>`, the same command with `--mode <framework>`, for each
 app-side browser extension. A private workspace runs them after `npm run test:app` in `test`.
 A publishing workspace keeps those scripts available on demand and invokes neither application
@@ -1758,9 +1784,13 @@ Scaffold seeds one birth-owned arrival journey per application at
 the Vue journey mounts `App.vue`. Each resolves the level-1 heading by its role and the workspace
 name, then proves the Journey, Refusal, and Matrix families the `orkestrel-journey` skill names,
 and proves Capture as well when `CAPTURE=1` sets the `capture` value. The seeded wrapper declares
-two variants, which is what makes the journey owe Matrix. A journey workspace's
-`tests/setupBrowser.ts` seed carries the `ProvidedContext` augmentation that types the three
-provided values.
+two variants, which is what makes the journey owe Matrix. The arrival case owns `pages:arrival`
+and places the `<application>-arrival` state in the scoped `pages` directory, and a final
+`closes the run` case writes the run record and its journey artifact through the
+`collectCaptureCases`, `buildCaptureDestinations`, `buildCaptureRun`, and `renderCaptureArtifact`
+helpers of `@orkestrel/capture`. A journey workspace's `tests/setupBrowser.ts` seed extends
+`ProvidedContext` with `CaptureProvided` and `TaskMeta` with `CaptureMeta`, and declares the
+`readCaptureFrames` browser command.
 
 ### Vendored files and their refresh
 
@@ -1986,7 +2016,8 @@ aligned whether it is present or absent, so it neither restores missing bytes no
 bytes.
 
 You own `tests/setup.ts`, the selected `tests/setupBrowser.ts`, `tests/setupServer.ts`,
-`tests/setupService.ts`, `tests/setupStyles.ts`, and `tests/setupGlobal.ts` modules, each root
+`tests/setupService.ts`, `tests/setupStyles.ts`, `tests/setupGlobal.ts`, and
+`tests/setupIsolation.ts` modules, each root
 `tests/setup*.test.ts` proof, the selected environment and sheet-face entry tests under `tests/src`
 and `tests/app`, the `tests/src/bin/main.test.ts` file, and the `tests/integration.test.ts` seed.
 Every sheet face's seed under `src` is yours on the same terms. Scaffold writes those
@@ -2249,12 +2280,17 @@ target holds. The refusal is deliberate at `0.0.x` and there is no migration pat
 
 ## Fleet catalog
 
-During `audit`, a present foreign guide whose bytes differ from the hosted guide produces a
-non-blocking question whose `field` is `guides`. Its message names the mirror path and `catalog`
-as the refresh action. The message says
-"differs from the hosted guide": byte inequality establishes no chronology. The question sits
-outside repair findings, so `repair` preserves a present mirror. The target's own guide and its
-guide index are excluded, and the comparison follows the `guides` group selection.
+During an online `audit` that selects the `guides` group, each present `guides/*.md` mirror is
+compared with the guide on its package's `main` branch, the read `catalog` performs. A mirror
+differing from that guide produces a non-blocking question whose `field` is `guides`. Its message
+names the mirror path and `catalog` as the refresh action, or `catalog --all` when the target does
+not declare the package. The message says "differs from the guide on" the package's `main` branch:
+byte inequality establishes no chronology. A mirror that cannot be read from its repository
+produces a non-blocking `guides` question that names the cause and states that the mirror was not
+compared. The comparison covers a mirror only when the hosted catalog lists its package. The
+target's own guide, the guide index, and nested paths are excluded. Offline, `audit` reads no
+repository and raises no `guides` question. The question sits outside repair findings, so `repair`
+preserves a present mirror, and the `Materializer` audit raises no guide question.
 
 `catalog` rewrites one marker-bounded region in `CATALOG_AGENT_PATH` and nothing else in that file.
 The region holds a table with these columns:
@@ -2339,17 +2375,21 @@ the baseline toolchain a generated workspace receives is the toolchain scaffold 
 browser framework can override a floor through `TOOLCHAIN_HOLDS`. The rows scaffold does
 not install are seeds — `@orkestrel/capture`, `@vitejs/plugin-vue`, `vue`, `vue-tsc`, `vite-plugin-singlefile`, and the
 application-server fleet packages — and each carries the highest triple its supported major served
-when it was written.
+when it was written. The three application-server fleet seeds (`@orkestrel/middleware`,
+`@orkestrel/router`, and `@orkestrel/server`) carry the version the committed catalog in
+`.claude/agents/orkestrel.md` lists, and the constants proof holds them there and checks that the
+catalog's runtime and peer edges among the three admit the seeded versions.
 [`tests/src/core/constants.test.ts`](../tests/src/core/constants.test.ts) names that seeded set, so a
 row entering or leaving the manifest moves a test rather than passing unnoticed. `sass`, the one row
 of `STYLES_DEV_DEPENDENCIES`, is a seed as well: it carries the `^1.105.1` range the
 `@orkestrel/veneer` checkout declared on 2026-09-30, and that test names it in the seeded set.
 
-`CAPTURE_DEV_DEPENDENCIES` seeds `@orkestrel/capture` at `^0.0.5`, the first release whose commands
-take `--mode`, only when the blueprint plans a journey: the `journey` axis with the base entry or
-an app-side browser face. `CAPTURE_UPSTREAM` withholds that
+`CAPTURE_DEV_DEPENDENCIES` seeds `@orkestrel/capture` at `^0.0.10`, which exports the
+`buildCaptureWrapper` factory the seeded journey wrapper calls, only when the blueprint plans a
+journey: the `journey` axis with the base entry or an app-side browser face. `CAPTURE_UPSTREAM` withholds that
 seed from capture itself and its fleet runtime closure: `@orkestrel/contract`,
-`@orkestrel/emitter`, `@orkestrel/process`, and `@orkestrel/timeout`. The frozen, sorted list
+`@orkestrel/emitter`, `@orkestrel/process`, `@orkestrel/test`, which capture takes as a peer, and
+`@orkestrel/timeout`. The frozen, sorted list
 follows dependencies and peers from capture's installed manifests and moves with the capture
 pin. Scaffold does not install capture; planning proofs cover every listed exclusion and an
 unlisted journey workspace. The installed closure-equality proof lands when scaffold installs
@@ -2383,10 +2423,10 @@ The dependency tables select these floors:
 | ---------------------------- | ---------- | -------------------------------------------------------------- |
 | TypeScript                   | `^7.0.2`   | Baseline without a Vue extension                               |
 | TypeScript                   | `^6.0.3`   | A selected `src/vue` or `app/vue` face                         |
-| Vitest                       | `^5.1.0`   | Every workspace                                                |
+| Vitest                       | `^5.1.1`   | Every workspace                                                |
 | `@vitest/browser-playwright` | `^5.1.0`   | Browser tooling                                                |
-| `oxlint`                     | `^1.93.0`  | Every workspace                                                |
-| `oxfmt`                      | `^0.78.0`  | Every workspace                                                |
+| `oxlint`                     | `^1.94.0`  | Every workspace                                                |
+| `oxfmt`                      | `^0.79.0`  | Every workspace                                                |
 | `@microsoft/api-extractor`   | `^7.60.1`  | Declaration builds; uses its bundled TypeScript 6.0.3 engine   |
 | `playwright`                 | `^1.64.1`  | Browser tooling                                                |
 | Vite                         | `^8.3.8`   | Every workspace                                                |
@@ -2405,7 +2445,8 @@ alike.
 
 ### What each verb reads
 
-`new`, `audit`, and `repair` read declared versions and the vendored host. `catalog` reads
+`new`, `audit`, and `repair` read declared versions and the vendored host. `audit` also reads the
+upstream guide of each present guide mirror when the `guides` group is selected. `catalog` reads
 organization membership, its packuments, and the selected guides. `overwrite` reads every surface
 that `repair` and `catalog` read. A network-forced floor is drift except for a successful `new` run;
 an explicit `--offline` floor is intentional, and the verb's result decides its exit. `catalog` has
@@ -2415,13 +2456,13 @@ Each verb resolves a surface's complete answer before it opens that surface's wr
 a partial answer never becomes a partial pin set. `overwrite` keeps the repair and removal work it
 committed before a later catalog refusal and records that refusal in `note`.
 
-| Verb        | Reads live                                                       | When the network forces a floor                                                                                                                             | With `--offline`                                                                                            |
-| ----------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `new`       | Declared versions and the vendored host                          | Writes the distributed version and host floors; exits `0` after creating the workspace                                                                      | Reads no upstream surface, writes the same floors, and exits `0` after creating the workspace               |
-| `audit`     | Declared versions and the vendored host                          | Compares through the distributed floors and exits `1`                                                                                                       | Compares through the floors; exits `0` for an aligned target or `1` for drift                               |
-| `repair`    | Declared versions and the vendored host                          | Repairs from the distributed floors and exits `1`, even when the terminal audit is aligned                                                                  | Repairs from the floors; the terminal audit decides exit `0` or `1`                                         |
-| `catalog`   | Organization membership, its packuments, and the selected guides | Refreshes guides alone on a membership outage; refuses version failure; preserves present mirrors or fills absent mirrors from the verified host; exits `1` | Is a usage error; exits `2` and writes nothing                                                              |
-| `overwrite` | Everything `repair` and `catalog` read                           | Keeps completed repair and deletion work, names each floor or refused catalog step in `note`, and exits `1`                                                 | Repairs, deletes, and writes version floors; skips `catalog`, records that refusal in `note`, and exits `1` |
+| Verb        | Reads live                                                          | When the network forces a floor                                                                                                                             | With `--offline`                                                                                            |
+| ----------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `new`       | Declared versions and the vendored host                             | Writes the distributed version and host floors; exits `0` after creating the workspace                                                                      | Reads no upstream surface, writes the same floors, and exits `0` after creating the workspace               |
+| `audit`     | Declared versions, the vendored host, and the present guide mirrors | Compares through the distributed floors, or reports `provenance.guides` as `floor` after an unread guide, and exits `1`                                     | Compares through the floors and reads no guide; exits `0` for an aligned target or `1` for drift            |
+| `repair`    | Declared versions and the vendored host                             | Repairs from the distributed floors and exits `1`, even when the terminal audit is aligned                                                                  | Repairs from the floors; the terminal audit decides exit `0` or `1`                                         |
+| `catalog`   | Organization membership, its packuments, and the selected guides    | Refreshes guides alone on a membership outage; refuses version failure; preserves present mirrors or fills absent mirrors from the verified host; exits `1` | Is a usage error; exits `2` and writes nothing                                                              |
+| `overwrite` | Everything `repair` and `catalog` read                              | Keeps completed repair and deletion work, names each floor or refused catalog step in `note`, and exits `1`                                                 | Repairs, deletes, and writes version floors; skips `catalog`, records that refusal in `note`, and exits `1` |
 
 A fleet row is compared exactly — `^0.1.0` is stale the moment the registry serves `0.1.2` — and
 that inequality alone raises `audit` to exit `1`. A foreign row is compared inside its declared

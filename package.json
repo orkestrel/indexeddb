@@ -1,6 +1,6 @@
 {
 	"name": "@orkestrel/indexeddb",
-	"version": "0.0.19",
+	"version": "0.0.21",
 	"description": "A typed, Promise-based wrapper over browser IndexedDB — object stores, secondary indexes, native key ranges, cursors, and versioned schema upgrades. Part of the @orkestrel line.",
 	"keywords": [
 		"browser",
@@ -68,23 +68,23 @@
 		"test:setup:browser": "vitest run --config vite.config.ts --no-cache --reporter=dot --project setup:browser"
 	},
 	"dependencies": {
-		"@orkestrel/contract": "^0.0.24"
+		"@orkestrel/contract": "^0.0.27"
 	},
 	"devDependencies": {
 		"@microsoft/api-extractor": "^7.60.1",
-		"@orkestrel/browser": "^0.0.33",
-		"@orkestrel/guide": "^0.0.31",
-		"@orkestrel/probe": "^0.0.30",
-		"@orkestrel/scaffold": "^0.0.136",
-		"@orkestrel/test": "^0.0.39",
+		"@orkestrel/browser": "^0.0.36",
+		"@orkestrel/guide": "^0.0.34",
+		"@orkestrel/probe": "^0.0.33",
+		"@orkestrel/scaffold": "^0.0.145",
+		"@orkestrel/test": "^0.0.45",
 		"@types/node": "^26.6.6",
-		"@vitest/browser-playwright": "^5.1.0",
-		"oxfmt": "^0.78.0",
-		"oxlint": "^1.93.0",
+		"@vitest/browser-playwright": "^5.1.1",
+		"oxfmt": "^0.79.0",
+		"oxlint": "^1.94.0",
 		"playwright": "^1.65.1",
 		"typescript": "^7.0.2",
 		"vite": "^8.3.8",
-		"vitest": "^5.1.0"
+		"vitest": "^5.1.1"
 	},
 	"engines": {
 		"node": "^22.18.0 || >=24.4.0"
