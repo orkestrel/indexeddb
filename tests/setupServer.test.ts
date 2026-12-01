@@ -15,10 +15,6 @@ import {
 	INDEXEDDB_SURFACES,
 	INDEXEDDB_TX_EVENTS,
 	INDEXEDDB_TX_STATES,
-	cloneIndexedDBMatrixWithConflictingRow,
-	cloneIndexedDBMatrixWithDroppedRow,
-	cloneIndexedDBMatrixWithSpokenWhy,
-	cloneIndexedDBMatrixWithTransitionTarget,
 } from './setupBrowser.js'
 import { readIndexedDBMatrix } from './setupServer.js'
 
@@ -58,30 +54,5 @@ describe('indexeddb matrix structural verification', () => {
 		expect(scanMatrixUnlisted(matrix, 'surface', INDEXEDDB_SURFACES)).toEqual([])
 		expect(scanMatrixUnlisted(matrix, 'faultSource', INDEXEDDB_FAULT_SOURCES)).toEqual([])
 		expect(scanMatrixSpoken(matrix, INDEXEDDB_SPOKEN_RULES)).toEqual([])
-	})
-
-	it('clones matrices cleanly without mutating the parsed baseline', () => {
-		const matrix = readIndexedDBMatrix()
-		const baseline = matrix.rows.length
-		const dropped = cloneIndexedDBMatrixWithDroppedRow(matrix, 'indexeddb-1')
-		const conflicting = cloneIndexedDBMatrixWithConflictingRow(
-			matrix,
-			'indexeddb-1',
-			'indexeddb-999',
-			'outcome',
-			'rejectedClosed',
-		)
-		const retargeted = cloneIndexedDBMatrixWithTransitionTarget(matrix, 'indexeddb-5', 'open')
-		const spoken = cloneIndexedDBMatrixWithSpokenWhy(matrix, 'indexeddb-1', 'Updated rationale.')
-
-		expect(matrix.rows).toHaveLength(baseline)
-		expect(dropped.rows).toHaveLength(baseline - 1)
-		expect(conflicting.rows).toHaveLength(baseline + 1)
-		expect(
-			retargeted.rows
-				.find((row) => row.id === 'indexeddb-5')
-				?.outcomes.find((outcome) => outcome.key === 'to')?.value,
-		).toBe('open')
-		expect(spoken.rows.find((row) => row.id === 'indexeddb-1')?.why).toBe('Updated rationale.')
 	})
 })

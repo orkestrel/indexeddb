@@ -1,70 +1,48 @@
 import type { StoreDefinition } from '@src/browser'
 import { createIndexedDBDatabase, ERROR_CODES, IndexedDBError } from '@src/browser'
 import { isFunction } from '@orkestrel/contract'
-import { createRecorder } from '@orkestrel/test'
-import { describe, expect, it } from 'vitest'
+import { createRecorder, createTeardown, executeScenarios } from '@orkestrel/test'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
+	buildIndexedDBScenarios,
+	collectIndexedDBMatrixCases,
 	createChangingOptions,
 	createDatabaseCleanup,
+	createIndexedDBScenarioContext,
 	createShiftingOptions,
 	createShiftingStores,
+	createTestDatabase,
 	drainCursor,
+	dropDatabase,
 	errorCode,
-	SEED_BOOK_STORES,
-	SEED_STORE_STORES,
-	SEED_USER_STORES,
+	IndexLike,
 	MESSAGE_NAMES,
 	migrateNothing,
 	mintDatabase,
-	readFault,
-	REFUSED_OPTIONS,
+	OptionsLike,
 	readCounter,
+	readFault,
 	readIndexes,
+	readRecordClaim,
 	readStores,
+	REFUSED_OPTIONS,
+	removeInactive,
+	restoreIndexedDBProperty,
+	SEED_BOOK_STORES,
+	SEED_STORE_STORES,
+	SEED_USER_STORES,
+	seedNonRecord,
+	seedStore,
+	seedUsers,
+	StoreLike,
+	updateCursor,
 } from './setupBrowser.js'
 
+const teardown = createTeardown()
+
 // The browser test setup module's proof (`tests/setupBrowser.ts`). Its subject is the exported
-// test infrastructure the `src:browser` suites are driven over.
-//
-// The `setup` project runs in Node with the browser disabled, so this file proves the module's
-// host-independent half only: `mintDatabase`, arithmetic over a module counter; `errorCode`, a
-// narrowing through the package guard `isIndexedDBError`; `readFault`, the projection of a
-// caught value to the fields JSON carries; `drainCursor`'s empty-source contract, the one
-// branch it takes before any cursor exists; `createDatabaseCleanup`, which returns its cleanup
-// without reaching storage; and the `SEED_USER_STORES` / `SEED_STORE_STORES` /
-// `SEED_BOOK_STORES` schema tables, which are frozen plain data.
-//
-// The DOM-driving half reads `globalThis.indexedDB` and a live `IDBDatabase` that no Node
-// project has, and each export in it is proven by the consuming browser suites that drive it
-// against real Chromium storage on every case they set up and tear down:
-//
-// - `dropDatabase` by `tests/src/browser/IndexedDBDatabase.test.ts`,
-//   `tests/src/browser/factories.test.ts`, and `tests/src/browser/helpers.test.ts`;
-// - `createTestDatabase`, and with it the cleanup `createDatabaseCleanup` returns, by
-//   `tests/src/browser/IndexedDBDatabase.test.ts`,
-//   `tests/src/browser/IndexedDBStore.test.ts`, `tests/src/browser/IndexedDBIndex.test.ts`,
-//   `tests/src/browser/IndexedDBCursor.test.ts`,
-//   `tests/src/browser/IndexedDBTransaction.test.ts`,
-//   `tests/src/browser/IndexedDBTransactionStore.test.ts`, and
-//   `tests/src/browser/helpers.test.ts`;
-// - `seedUsers` by `tests/src/browser/IndexedDBIndex.test.ts`;
-// - `seedStore` by `tests/src/browser/IndexedDBCursor.test.ts`;
-// - `readRecordClaim` by `tests/src/browser/integration.test.ts`, which asserts the guide's
-//   invariant 7 over the reading it returns;
-// - `seedNonRecord` by `tests/src/browser/IndexedDBStore.test.ts`,
-//   `tests/src/browser/IndexedDBIndex.test.ts`, `tests/src/browser/IndexedDBCursor.test.ts`,
-//   `tests/src/browser/IndexedDBTransactionStore.test.ts`, and
-//   `tests/src/browser/helpers.test.ts`;
-// - `drainCursor`'s traversal branch by `tests/src/browser/IndexedDBCursor.test.ts`,
-//   `tests/src/browser/IndexedDBIndex.test.ts`, `tests/src/browser/IndexedDBStore.test.ts`, and
-//   `tests/src/browser/IndexedDBTransactionStore.test.ts`.
-//
-// Each expectation arrives by a route `tests/setupBrowser.ts` does not share. Uniqueness is read
-// as set membership across a batch rather than as a counter value. The codes `errorCode` reports
-// are drawn from `ERROR_CODES`, the wrapper's own native-name mapping, which the helper never
-// reads. The seed tables are flattened into an index map and compared against what the
-// `IndexedDBIndex` suite reads back off a live store, so the table cannot satisfy the assertion
-// by restating itself.
+// test infrastructure the `src:browser` suites are driven over, running inside `setup:browser`
+// against real Chromium IndexedDB storage.
 
 describe('mintDatabase', () => {
 	it('returns a name no earlier call returned', () => {
@@ -254,5 +232,171 @@ describe('SEED_BOOK_STORES', () => {
 		// What `tests/src/browser/IndexedDBIndex.test.ts` reads off the live store: a string value
 		// lands under its `length`, so `byLength` holds index key 3 for `'xyz'`.
 		expect(readIndexes(SEED_BOOK_STORES.books)).toEqual({ byLength: ['length', false] })
+	})
+})
+
+describe('setupBrowser — IndexedDB storage and matrix helpers', () => {
+	afterEach(teardown.destroy)
+
+	describe('dropDatabase', () => {
+		it('deletes a closed IndexedDB database so reopening starts empty', async () => {
+			const name = mintDatabase('drop-proof')
+			const first = createIndexedDBDatabase({ name, stores: SEED_STORE_STORES })
+			await first.connect()
+			await first.store('users').set({ id: 'a', n: 1 })
+			first.close()
+
+			await dropDatabase(name)
+
+			const second = createIndexedDBDatabase({ name, stores: SEED_STORE_STORES })
+			teardown.add(createDatabaseCleanup(second, name))
+			await second.connect()
+			expect(await second.store('users').count()).toBe(0)
+		})
+	})
+
+	describe('createTestDatabase', () => {
+		it('opens a connected database and provides a working cleanup', async () => {
+			const { db, name, cleanup } = await createTestDatabase(SEED_STORE_STORES, {
+				prefix: 'create-test-db',
+				version: 2,
+			})
+			expect(db.open).toBe(true)
+			expect(db.version).toBe(2)
+			expect(name.startsWith('create-test-db-')).toBe(true)
+			await db.store('users').set({ id: 'x', n: 9 })
+			await cleanup()
+			expect(db.open).toBe(false)
+		})
+	})
+
+	describe('seedUsers', () => {
+		it('seeds three indexed user rows and registers cleanup', async () => {
+			const db = await seedUsers(teardown)
+			expect(await db.store('users').keys()).toEqual(['a', 'b', 'c'])
+			expect(await db.store('users').index('byEmail').get('b@x.io')).toEqual({
+				id: 'b',
+				age: 30,
+				email: 'b@x.io',
+			})
+		})
+	})
+
+	describe('seedStore', () => {
+		it('seeds three numbered user rows and registers cleanup', async () => {
+			const db = await seedStore(teardown)
+			expect(await db.store('users').records()).toEqual([
+				{ id: 'a', n: 1 },
+				{ id: 'b', n: 2 },
+				{ id: 'c', n: 3 },
+			])
+		})
+	})
+
+	describe('seedNonRecord', () => {
+		it('seeds two records around a non-record value at key b', async () => {
+			const db = await seedNonRecord(teardown, 7310)
+			expect(await db.store('books').keys()).toEqual(['a', 'b', 'c'])
+			expect(await db.store('books').get('a')).toEqual({ title: 'Atlas', length: 412 })
+		})
+	})
+
+	describe('class schema fixtures (IndexLike, StoreLike, OptionsLike)', () => {
+		it('carries declared schema properties on each class fixture instance', () => {
+			const indexLike = new IndexLike()
+			const storeLike = new StoreLike()
+			const optionsLike = new OptionsLike()
+			expect(indexLike.name).toBe('byTitle')
+			expect(indexLike.path).toBe('title')
+			expect(storeLike.path).toBe('id')
+			expect(optionsLike.name).toBe('catalogue')
+			expect(optionsLike.stores).toEqual({})
+		})
+	})
+
+	describe('readRecordClaim', () => {
+		it('reads key methods and RECORD faults for a stored non-record value', async () => {
+			const reading = await readRecordClaim()
+			expect(reading.count).toBe(3)
+			expect(reading.has).toBe(true)
+			expect(reading.keys).toEqual(['a', 'b', 'c'])
+			expect(reading.get.code).toBe('RECORD')
+			expect(reading.resolve.code).toBe('RECORD')
+			expect(reading.records.code).toBe('RECORD')
+			expect(reading.value.code).toBe('RECORD')
+		})
+	})
+
+	describe('updateCursor', () => {
+		it('removes row b and multiplies n by ten for remaining cursor rows', async () => {
+			const db = await seedStore(teardown)
+			await db.write('users', async (transaction) => {
+				await updateCursor(await transaction.store('users').cursor())
+			})
+			expect(await db.store('users').records()).toEqual([
+				{ id: 'a', n: 10 },
+				{ id: 'c', n: 30 },
+			])
+		})
+	})
+
+	describe('removeInactive', () => {
+		it('deletes rows whose active flag is false while keeping active rows', async () => {
+			const { db, cleanup } = await createTestDatabase(SEED_STORE_STORES)
+			teardown.add(cleanup)
+			await db.store('users').set([
+				{ id: 'a', active: true },
+				{ id: 'b', active: false },
+				{ id: 'c', active: true },
+			])
+			await db.write('users', async (transaction) => {
+				await removeInactive(await transaction.store('users').cursor())
+			})
+			expect(await db.store('users').keys()).toEqual(['a', 'c'])
+		})
+	})
+
+	describe('restoreIndexedDBProperty', () => {
+		it('deletes an own indexedDB property when undefined and restores a saved descriptor when defined', () => {
+			const own = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+			try {
+				const marker = { marker: 'restored' }
+				restoreIndexedDBProperty({ value: marker, configurable: true, writable: true })
+				expect(Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')?.value).toBe(marker)
+
+				restoreIndexedDBProperty(undefined)
+				expect(Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')).toBeUndefined()
+			} finally {
+				restoreIndexedDBProperty(own)
+			}
+		})
+	})
+
+	describe('collectIndexedDBMatrixCases', () => {
+		it('collects distinct Chromium matrix cases across database, transaction, and operation surfaces', async () => {
+			const cases = await collectIndexedDBMatrixCases()
+			const surfaces = new Set(cases.map((entry) => entry.subject.surface))
+			expect(cases.length).toBeGreaterThan(0)
+			expect(surfaces).toEqual(new Set(['database', 'transaction', 'operation']))
+		})
+	})
+
+	describe('createIndexedDBScenarioContext', () => {
+		it('creates a named idle scenario database handle', async () => {
+			const context = await createIndexedDBScenarioContext()
+			teardown.add(createDatabaseCleanup(context.db, context.name))
+			expect(context.name.startsWith('matrix-scenario-')).toBe(true)
+			expect(context.db.open).toBe(false)
+		})
+	})
+
+	describe('buildIndexedDBScenarios', () => {
+		it('builds sequential scenarios that execute cleanly against Chromium storage', async () => {
+			const scenarios = buildIndexedDBScenarios()
+			expect(scenarios.length).toBeGreaterThan(0)
+			await expect(
+				executeScenarios(scenarios, createIndexedDBScenarioContext),
+			).resolves.toBeUndefined()
+		})
 	})
 })

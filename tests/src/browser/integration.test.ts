@@ -17,10 +17,14 @@ import {
 } from '@src/browser'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+	appendMatrixConflict,
 	collectMatrixOwed,
 	createTeardown,
+	dropMatrixRow,
 	executeScenarios,
 	parseMatrix,
+	replaceMatrixOutcome,
+	replaceMatrixWhy,
 	scanMatrix,
 	scanMatrixCases,
 	scanMatrixConflicts,
@@ -33,10 +37,6 @@ import {
 import indexeddbMatrixMarkdown from '../../fixtures/matrices/indexeddb.md?raw'
 import {
 	buildIndexedDBScenarios,
-	cloneIndexedDBMatrixWithConflictingRow,
-	cloneIndexedDBMatrixWithDroppedRow,
-	cloneIndexedDBMatrixWithSpokenWhy,
-	cloneIndexedDBMatrixWithTransitionTarget,
 	collectIndexedDBMatrixCases,
 	createDatabaseCleanup,
 	createIndexedDBScenarioContext,
@@ -454,7 +454,7 @@ describe('integration — indexeddb decision and transition matrix', () => {
 
 describe('integration — indexeddb matrix planted-fault negative controls', () => {
 	it('catches a dropped database transition row through transition and case scanners', async () => {
-		const mutated = cloneIndexedDBMatrixWithDroppedRow(INDEXEDDB_MATRIX, 'indexeddb-10')
+		const mutated = dropMatrixRow(INDEXEDDB_MATRIX, 'indexeddb-10')
 		const transitionFindings = scanMatrixTransitions(mutated, {
 			states: INDEXEDDB_DB_STATES,
 			events: INDEXEDDB_DB_EVENTS,
@@ -470,12 +470,12 @@ describe('integration — indexeddb matrix planted-fault negative controls', () 
 	})
 
 	it('catches a planted conflicting outcome through scanMatrix', () => {
-		const mutated = cloneIndexedDBMatrixWithConflictingRow(
+		const mutated = appendMatrixConflict(
 			INDEXEDDB_MATRIX,
 			'indexeddb-1',
-			'indexeddb-999',
 			'outcome',
 			'rejectedClosed',
+			'indexeddb-999',
 		)
 		const findings = scanMatrix(mutated)
 
@@ -510,19 +510,13 @@ describe('integration — indexeddb matrix planted-fault negative controls', () 
 	})
 
 	it('catches a non-terminal deadlock sink through scanMatrixTransitions', () => {
-		const trapped = cloneIndexedDBMatrixWithTransitionTarget(
-			cloneIndexedDBMatrixWithDroppedRow(
-				cloneIndexedDBMatrixWithDroppedRow(INDEXEDDB_MATRIX, 'indexeddb-23'),
-				'indexeddb-24',
-			),
+		const trapped = replaceMatrixOutcome(
+			dropMatrixRow(dropMatrixRow(INDEXEDDB_MATRIX, 'indexeddb-23'), 'indexeddb-24'),
 			'indexeddb-20',
-			'finished',
 			'txTo',
+			'finished',
 		)
-		const fullyTrapped = cloneIndexedDBMatrixWithDroppedRow(
-			cloneIndexedDBMatrixWithDroppedRow(trapped, 'indexeddb-25'),
-			'indexeddb-26',
-		)
+		const fullyTrapped = dropMatrixRow(dropMatrixRow(trapped, 'indexeddb-25'), 'indexeddb-26')
 		const findings = scanMatrixTransitions(fullyTrapped, {
 			states: INDEXEDDB_TX_STATES,
 			events: INDEXEDDB_TX_EVENTS,
@@ -544,7 +538,7 @@ describe('integration — indexeddb matrix planted-fault negative controls', () 
 	})
 
 	it('catches an ungrounded prose concept through scanMatrixSpoken', () => {
-		const mutated = cloneIndexedDBMatrixWithSpokenWhy(
+		const mutated = replaceMatrixWhy(
 			INDEXEDDB_MATRIX,
 			'indexeddb-1',
 			'Connecting from idle after badOptions opens a database.',

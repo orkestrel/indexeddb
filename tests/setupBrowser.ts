@@ -12,9 +12,7 @@ import type {
 	StoreDefinition,
 } from '@src/browser'
 import type {
-	Matrix,
 	MatrixCase,
-	MatrixValue,
 	RecorderInterface,
 	StateScenario,
 	TeardownInterface,
@@ -1445,65 +1443,4 @@ export function buildIndexedDBScenarios(): ReadonlyArray<
 			},
 		},
 	]
-}
-
-/** Clones a matrix with the named row removed for negative-control testing. */
-export function cloneIndexedDBMatrixWithDroppedRow(matrix: Matrix, id: string): Matrix {
-	return {
-		...matrix,
-		rows: matrix.rows.filter((row) => row.id !== id),
-	}
-}
-
-/** Clones a matrix with a duplicated row carrying a conflicting outcome value. */
-export function cloneIndexedDBMatrixWithConflictingRow(
-	matrix: Matrix,
-	sourceId: string,
-	duplicateId: string,
-	key: string,
-	value: MatrixValue,
-): Matrix {
-	const source = requireValue(
-		matrix.rows.find((row) => row.id === sourceId),
-		`Missing matrix row: ${sourceId}`,
-	)
-	const conflicting = {
-		...source,
-		id: duplicateId,
-		outcomes: source.outcomes.map((outcome) => (outcome.key === key ? { key, value } : outcome)),
-	}
-	return {
-		...matrix,
-		rows: [...matrix.rows, conflicting],
-	}
-}
-
-/** Clones a matrix with one row's `to` transition target rewritten. */
-export function cloneIndexedDBMatrixWithTransitionTarget(
-	matrix: Matrix,
-	id: string,
-	to: string,
-	key: 'to' | 'txTo' = 'to',
-): Matrix {
-	return {
-		...matrix,
-		rows: matrix.rows.map((row) =>
-			row.id === id
-				? {
-						...row,
-						outcomes: row.outcomes.map((outcome) =>
-							outcome.key === key ? { key, value: to } : outcome,
-						),
-					}
-				: row,
-		),
-	}
-}
-
-/** Clones a matrix with one row's `why` rationale rewritten. */
-export function cloneIndexedDBMatrixWithSpokenWhy(matrix: Matrix, id: string, why: string): Matrix {
-	return {
-		...matrix,
-		rows: matrix.rows.map((row) => (row.id === id ? { ...row, why } : row)),
-	}
 }
