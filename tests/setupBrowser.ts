@@ -853,3 +853,9 @@ export async function removeInactive(cursor: IndexedDBCursorInterface | null): P
 	if (cursor.value.active === false) await cursor.remove()
 	await removeInactive(await cursor.continue())
 }
+
+/** Restores an own `indexedDB` property descriptor on `globalThis`, or deletes it when originally absent. */
+export function restoreIndexedDBProperty(own: PropertyDescriptor | undefined): void {
+	if (own === undefined) Reflect.deleteProperty(globalThis, 'indexedDB')
+	else Object.defineProperty(globalThis, 'indexedDB', own)
+}

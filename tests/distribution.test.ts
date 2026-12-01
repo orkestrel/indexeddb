@@ -771,12 +771,6 @@ function buildStage(): Stage {
 
 const SCRATCH = mkdtempSync(join(tmpdir(), 'distribution-'))
 const CACHE = join(SCRATCH, 'cache')
-mkdirSync(CACHE, { recursive: true })
-// The scratch tree holds the npm cache, the packed archive, and the installed
-// consumer, so its removal is registered before the first thing that can throw.
-afterAll(() => {
-	rmSync(SCRATCH, { force: true, recursive: true })
-})
 
 // Installing the packed archive resolves its own runtime dependencies, so an
 // unreachable registry leaves nothing to measure. Under release that is the gate
@@ -786,6 +780,7 @@ afterAll(() => {
 // so every throw here removes the scratch tree on its way out.
 function openStage(): Stage | undefined {
 	try {
+		mkdirSync(CACHE, { recursive: true })
 		if (runNpm(PING, ROOT).status !== 0) {
 			if (!RELEASE) return undefined
 			throw new Error(
@@ -879,19 +874,24 @@ function requireStage(context: TestContext): Stage {
 	return STAGE
 }
 
-describe('installed package consumer', () => {
-	it('recognizes branded errors across installed copies [requires the registry]', (context) => {
-		const stage = requireStage(context)
-		const copy = join(stage.consumer, 'copy')
-		cpSync(stage.installed, copy, { recursive: true })
-		const name = readManifestName(join(stage.installed, 'package.json'))
-		const entry = stage.entries.find((candidate) => candidate.subpath === '.')
-		const target = resolveTarget(entry?.mapping, RUNTIME_CONDITIONS.module)
-		if (target === undefined) throw new Error('The package has no import entry')
-		const driver = join(stage.consumer, 'errors.mjs')
-		writeFile(
-			driver,
-			`import assert from 'node:assert/strict'
+describe('distribution', () => {
+	afterAll(() => {
+		rmSync(SCRATCH, { force: true, recursive: true })
+	})
+
+	describe('installed package consumer', () => {
+		it('recognizes branded errors across installed copies [requires the registry]', (context) => {
+			const stage = requireStage(context)
+			const copy = join(stage.consumer, 'copy')
+			cpSync(stage.installed, copy, { recursive: true })
+			const name = readManifestName(join(stage.installed, 'package.json'))
+			const entry = stage.entries.find((candidate) => candidate.subpath === '.')
+			const target = resolveTarget(entry?.mapping, RUNTIME_CONDITIONS.module)
+			if (target === undefined) throw new Error('The package has no import entry')
+			const driver = join(stage.consumer, 'errors.mjs')
+			writeFile(
+				driver,
+				`import assert from 'node:assert/strict'
 const copies = [await import(process.argv[2]), await import(process.argv[3])]
 assert.equal(new Set(copies.map((entry) => entry.IndexedDBError)).size, copies.length)
 for (const owner of copies) {
@@ -913,75 +913,79 @@ for (const owner of copies) {
 	}
 }
 `,
-		)
-		const result = runNode([driver, name, pathToFileURL(join(copy, target)).href], stage.consumer)
-		expect(readOutput(result)).toBe('')
-		expect(result.status).toBe(0)
-	})
+			)
+			const result = runNode([driver, name, pathToFileURL(join(copy, target)).href], stage.consumer)
+			expect(readOutput(result)).toBe('')
+			expect(result.status).toBe(0)
+		})
 
-	it('packs one archive and installs it in isolation [requires the registry]', (context) => {
-		const stage = requireStage(context)
-		expect(stage.archives).toHaveLength(1)
-		expect(existsSync(join(stage.installed, 'package.json'))).toBe(true)
-		expect(stage.entries.length).toBeGreaterThan(0)
-	})
+		it('packs one archive and installs it in isolation [requires the registry]', (context) => {
+			const stage = requireStage(context)
+			expect(stage.archives).toHaveLength(1)
+			expect(existsSync(join(stage.installed, 'package.json'))).toBe(true)
+			expect(stage.entries.length).toBeGreaterThan(0)
+		})
 
-	it('ships every relative target its exports map names [requires the registry]', (context) => {
-		const stage = requireStage(context)
-		const relative = stage.targets.filter((target) => target.startsWith('./'))
-		expect(relative).not.toStrictEqual([])
-		expect(relative.filter((target) => !existsSync(join(stage.installed, target)))).toStrictEqual(
-			[],
-		)
-	})
+		it('ships every relative target its exports map names [requires the registry]', (context) => {
+			const stage = requireStage(context)
+			const relative = stage.targets.filter((target) => target.startsWith('./'))
+			expect(relative).not.toStrictEqual([])
+			expect(relative.filter((target) => !existsSync(join(stage.installed, target)))).toStrictEqual(
+				[],
+			)
+		})
 
-	// Every published subpath is driven, excluded by name, or reported here. A dropped
-	// one leaves no trace: no runtime test, no declaration comparison, and no place in
-	// the resolution compile, so the run reports success for a subpath it never
-	// measured.
-	it('declares types for every module it publishes [requires the registry]', (context) => {
-		const stage = requireStage(context)
-		const partitioned = [
-			...stage.entries.map((entry) => entry.subpath),
-			...stage.undeclared,
-			...stage.excluded,
-		]
-		expect(stage.undeclared).toStrictEqual([])
-		expect(partitioned.sort()).toStrictEqual([...stage.subpaths].sort())
-		// A driven subpath answers a runtime condition. One resolving a declaration and
-		// no Node or browser target compiles for a consumer and throws when that consumer
-		// loads it. Each later drive retires itself for that entry, so this assertion names
-		// the subpath rather than counting it as driven.
-		const unreachable = stage.entries.filter(
-			(entry) => !entry.module && !entry.required && !entry.browser,
-		)
-		expect(unreachable.map((entry) => entry.subpath)).toStrictEqual([])
-		const untypable = selectUntypable(stage.entries, stage.installed)
-		expect(untypable.map((entry) => entry.subpath)).toStrictEqual([])
-	})
+		// Every published subpath is driven, excluded by name, or reported here. A dropped
+		// one leaves no trace: no runtime test, no declaration comparison, and no place in
+		// the resolution compile, so the run reports success for a subpath it never
+		// measured.
+		it('declares types for every module it publishes [requires the registry]', (context) => {
+			const stage = requireStage(context)
+			const partitioned = [
+				...stage.entries.map((entry) => entry.subpath),
+				...stage.undeclared,
+				...stage.excluded,
+			]
+			expect(stage.undeclared).toStrictEqual([])
+			expect(partitioned.sort()).toStrictEqual([...stage.subpaths].sort())
+			// A driven subpath answers a runtime condition. One resolving a declaration and
+			// no Node or browser target compiles for a consumer and throws when that consumer
+			// loads it. Each later drive retires itself for that entry, so this assertion names
+			// the subpath rather than counting it as driven.
+			const unreachable = stage.entries.filter(
+				(entry) => !entry.module && !entry.required && !entry.browser,
+			)
+			expect(unreachable.map((entry) => entry.subpath)).toStrictEqual([])
+			const untypable = selectUntypable(stage.entries, stage.installed)
+			expect(untypable.map((entry) => entry.subpath)).toStrictEqual([])
+		})
 
-	it('refuses a subpath its exports map does not name [requires the registry]', (context) => {
-		const stage = requireStage(context)
-		const name = readManifestName(join(stage.installed, 'package.json'))
-		const driver = join(stage.consumer, ESM_DRIVER)
-		const result = runNode([driver, `${name}${ABSENT_SUBPATH}`], stage.consumer)
-		expect(result.status).not.toBe(0)
-		expect(readOutput(result)).toContain('ERR_PACKAGE_PATH_NOT_EXPORTED')
-	})
+		it('refuses a subpath its exports map does not name [requires the registry]', (context) => {
+			const stage = requireStage(context)
+			const name = readManifestName(join(stage.installed, 'package.json'))
+			const driver = join(stage.consumer, ESM_DRIVER)
+			const result = runNode([driver, `${name}${ABSENT_SUBPATH}`], stage.consumer)
+			expect(result.status).not.toBe(0)
+			expect(readOutput(result)).toContain('ERR_PACKAGE_PATH_NOT_EXPORTED')
+		})
 
-	// The absent subpath is the firing control: a resolution that reports nothing
-	// for every published entry has not been shown to resolve anything at all. Each
-	// module format carries its own control, because a format that resolves nothing
-	// is silent for the same reason a resolution that resolves nothing is.
-	it('compiles a consumer under every module resolution [requires the registry]', (context) => {
-		const stage = requireStage(context)
-		const name = readManifestName(join(stage.installed, 'package.json'))
-		const reported: string[] = []
-		const silent: string[] = []
-		for (const driver of RESOLUTIONS) {
-			for (const [extension, format] of FORMATS) {
-				const written = selectEntries(stage.entries, driver.conditions[format])
-				if (written.length === 0) continue
+		// The absent subpath is the firing control: a resolution that reports nothing
+		// for every published entry has not been shown to resolve anything at all. Each
+		// module format carries its own control, because a format that resolves nothing
+		// is silent for the same reason a resolution that resolves nothing is.
+		it('compiles a consumer under every module resolution [requires the registry]', (context) => {
+			const stage = requireStage(context)
+			const name = readManifestName(join(stage.installed, 'package.json'))
+			const reported: string[] = []
+			const silent: string[] = []
+			const targets = RESOLUTIONS.flatMap((driver) =>
+				FORMATS.map(([extension, format]) => ({
+					driver,
+					extension,
+					written: selectEntries(stage.entries, driver.conditions[format]),
+				})).filter((target) => target.written.length > 0),
+			)
+			for (const { driver, extension, written } of targets) {
 				const label = `${driver.label}.${extension}`
 				const probe = `probe.${label}`
 				const specifiers = written.map((entry) => entry.specifier)
@@ -993,16 +997,15 @@ for (const owner of copies) {
 				const control = `control.${label}`
 				writeConsumerProbe(stage, control, [`${name}${ABSENT_SUBPATH}`])
 				const refused = writeProject(stage, control, driver, [`./${control}`])
-				if (checkProject(stage, refused).length === 0) silent.push(label)
+				const controlMessages = checkProject(stage, refused)
+				silent.push(...(controlMessages.length === 0 ? [label] : []))
 			}
-		}
-		expect(reported).toStrictEqual([])
-		expect(silent).toStrictEqual([])
+			expect(reported).toStrictEqual([])
+			expect(silent).toStrictEqual([])
+		})
 	})
-})
 
-for (const entry of STAGE?.entries ?? []) {
-	describe(`installed entry ${entry.subpath}`, () => {
+	describe.for(STAGE?.entries ?? [])('installed entry $subpath', (entry) => {
 		it.runIf(entry.module)(
 			'publishes what it declares to a Node import, and no more',
 			(context) => {
@@ -1075,4 +1078,4 @@ for (const entry of STAGE?.entries ?? []) {
 			},
 		)
 	})
-}
+})

@@ -21,14 +21,14 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import { IndexLike, StoreLike } from '../../setupBrowser.js'
 
 describe('definition shapes', () => {
-	it('infer exactly the declared types', () => {
+	it('infers exactly the declared types', () => {
 		expectTypeOf<Infer<typeof keyPathShape>>().toEqualTypeOf<KeyPath>()
 		expectTypeOf<Infer<typeof indexDefinitionShape>>().toEqualTypeOf<IndexDefinition>()
 		expectTypeOf<Infer<typeof storeDefinitionShape>>().toEqualTypeOf<StoreDefinition>()
 		expectTypeOf<Infer<typeof indexedDBSchemaShape>>().toEqualTypeOf<IndexedDBSchema>()
 	})
 
-	it('bind the options shape to IndexedDBDatabaseOptions, with upgrade as a function', () => {
+	it('binds the options shape to IndexedDBDatabaseOptions, with upgrade as a function', () => {
 		expectTypeOf<Omit<Infer<typeof indexedDBDatabaseOptionsShape>, 'upgrade'>>().toEqualTypeOf<
 			Omit<IndexedDBDatabaseOptions, 'upgrade'>
 		>()
