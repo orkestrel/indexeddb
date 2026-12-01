@@ -16,13 +16,45 @@ import {
 	wrapDOMException,
 } from '@src/browser'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createTeardown } from '@orkestrel/test'
 import {
+	collectMatrixOwed,
+	createTeardown,
+	executeScenarios,
+	parseMatrix,
+	scanMatrix,
+	scanMatrixCases,
+	scanMatrixConflicts,
+	scanMatrixIdle,
+	scanMatrixSilent,
+	scanMatrixSpoken,
+	scanMatrixTransitions,
+	scanMatrixUnlisted,
+} from '@orkestrel/test'
+import indexeddbMatrixMarkdown from '../../fixtures/matrices/indexeddb.md?raw'
+import {
+	buildIndexedDBScenarios,
+	cloneIndexedDBMatrixWithConflictingRow,
+	cloneIndexedDBMatrixWithDroppedRow,
+	cloneIndexedDBMatrixWithSpokenWhy,
+	cloneIndexedDBMatrixWithTransitionTarget,
+	collectIndexedDBMatrixCases,
 	createDatabaseCleanup,
+	createIndexedDBScenarioContext,
 	createTestDatabase,
+	INDEXEDDB_DB_EVENTS,
+	INDEXEDDB_DB_STATES,
+	INDEXEDDB_FAULT_SOURCES,
+	INDEXEDDB_SPOKEN_RULES,
+	INDEXEDDB_SURFACES,
+	INDEXEDDB_TX_EVENTS,
+	INDEXEDDB_TX_STATES,
 	readRecordClaim,
 	removeInactive,
 } from '../../setupBrowser.js'
+
+const INDEXEDDB_MATRIX = parseMatrix('indexeddb', indexeddbMatrixMarkdown)
+const DATABASE_GUARDS = [{ surface: 'database' }]
+const TRANSACTION_GUARDS = [{ surface: 'transaction' }]
 
 // The EXECUTED half of guides parity for `guides/indexeddb.md`. `tests/guides.test.ts` reads
 // names — from the guide's tables, from the barrel, from each fence's imports — and a name that
@@ -338,5 +370,189 @@ describe('integration — indexeddb guides', () => {
 				value: fault,
 			})
 		})
+	})
+})
+
+describe('integration — indexeddb decision and transition matrix', () => {
+	it('passes structural, conflict, and transition scans in Chromium', () => {
+		expect(INDEXEDDB_MATRIX.rows).toHaveLength(37)
+		expect(INDEXEDDB_MATRIX.findings).toEqual([])
+		expect(scanMatrix(INDEXEDDB_MATRIX)).toEqual([])
+		expect(scanMatrixConflicts(INDEXEDDB_MATRIX.rows, 'ruled')).toEqual([])
+		expect(scanMatrixConflicts(INDEXEDDB_MATRIX.rows, 'today')).toEqual([])
+		expect(collectMatrixOwed([INDEXEDDB_MATRIX])).toEqual([])
+		expect(
+			scanMatrixTransitions(INDEXEDDB_MATRIX, {
+				states: INDEXEDDB_DB_STATES,
+				events: INDEXEDDB_DB_EVENTS,
+				initial: ['idle'],
+				terminal: ['closed'],
+				guards: DATABASE_GUARDS,
+				time: 'ruled',
+			}),
+		).toEqual([])
+		expect(
+			scanMatrixTransitions(INDEXEDDB_MATRIX, {
+				states: INDEXEDDB_TX_STATES,
+				events: INDEXEDDB_TX_EVENTS,
+				from: 'txFrom',
+				event: 'txEvent',
+				to: 'txTo',
+				initial: ['active'],
+				terminal: ['finished'],
+				guards: TRANSACTION_GUARDS,
+				time: 'ruled',
+			}),
+		).toEqual([])
+		expect(scanMatrixUnlisted(INDEXEDDB_MATRIX, 'surface', INDEXEDDB_SURFACES)).toEqual([])
+		expect(scanMatrixUnlisted(INDEXEDDB_MATRIX, 'faultSource', INDEXEDDB_FAULT_SOURCES)).toEqual([])
+		expect(scanMatrixSpoken(INDEXEDDB_MATRIX, INDEXEDDB_SPOKEN_RULES)).toEqual([])
+	})
+
+	it('matches real Chromium IndexedDB executions with zero silent or idle rows', async () => {
+		const cases = await collectIndexedDBMatrixCases()
+		const subjects = cases.map((entry) => entry.subject)
+
+		expect(cases).toHaveLength(42)
+		expect(scanMatrixCases(INDEXEDDB_MATRIX, cases, 'today')).toEqual([])
+		expect(scanMatrixCases(INDEXEDDB_MATRIX, cases, 'ruled')).toEqual([])
+		expect(scanMatrixSilent(INDEXEDDB_MATRIX, subjects, 'outcome', 'today')).toEqual([])
+		expect(
+			scanMatrixSilent(
+				INDEXEDDB_MATRIX,
+				subjects.filter((subject) => subject.surface === 'database'),
+				'to',
+				'today',
+			),
+		).toEqual([])
+		expect(
+			scanMatrixSilent(
+				INDEXEDDB_MATRIX,
+				subjects.filter((subject) => subject.surface === 'transaction'),
+				'txTo',
+				'today',
+			),
+		).toEqual([])
+		expect(
+			scanMatrixSilent(
+				INDEXEDDB_MATRIX,
+				subjects.filter((subject) => subject.surface === 'operation'),
+				'errorCode',
+				'today',
+			),
+		).toEqual([])
+		expect(scanMatrixIdle(INDEXEDDB_MATRIX, subjects, 'today')).toEqual([])
+		expect(scanMatrixIdle(INDEXEDDB_MATRIX, subjects, 'ruled')).toEqual([])
+	})
+
+	it('executes sequential IndexedDB scenarios in Chromium without drift', async () => {
+		await expect(
+			executeScenarios(buildIndexedDBScenarios(), createIndexedDBScenarioContext),
+		).resolves.toBeUndefined()
+	})
+})
+
+describe('integration — indexeddb matrix planted-fault negative controls', () => {
+	it('catches a dropped database transition row through transition and case scanners', async () => {
+		const mutated = cloneIndexedDBMatrixWithDroppedRow(INDEXEDDB_MATRIX, 'indexeddb-10')
+		const transitionFindings = scanMatrixTransitions(mutated, {
+			states: INDEXEDDB_DB_STATES,
+			events: INDEXEDDB_DB_EVENTS,
+			initial: ['idle'],
+			terminal: ['closed'],
+			guards: DATABASE_GUARDS,
+			time: 'ruled',
+		})
+		const caseFindings = scanMatrixCases(mutated, await collectIndexedDBMatrixCases(), 'today')
+
+		expect(transitionFindings.some((finding) => finding.id.includes('open'))).toBe(true)
+		expect(caseFindings.some((finding) => finding.rule === 'outcome')).toBe(true)
+	})
+
+	it('catches a planted conflicting outcome through scanMatrix', () => {
+		const mutated = cloneIndexedDBMatrixWithConflictingRow(
+			INDEXEDDB_MATRIX,
+			'indexeddb-1',
+			'indexeddb-999',
+			'outcome',
+			'rejectedClosed',
+		)
+		const findings = scanMatrix(mutated)
+
+		expect(findings.some((finding) => finding.rule === 'conflict')).toBe(true)
+	})
+
+	it('catches an unlisted catalog value through scanMatrixUnlisted', () => {
+		const findings = scanMatrixUnlisted(INDEXEDDB_MATRIX, 'faultSource', [
+			...INDEXEDDB_FAULT_SOURCES,
+			'quotaExceeded',
+		])
+
+		expect(findings.map((finding) => finding.id)).toEqual(['quotaExceeded'])
+	})
+
+	it('catches an unreachable state through scanMatrixTransitions', () => {
+		const findings = scanMatrixTransitions(INDEXEDDB_MATRIX, {
+			states: [...INDEXEDDB_DB_STATES, 'corrupted'],
+			events: INDEXEDDB_DB_EVENTS,
+			initial: ['idle'],
+			terminal: ['closed'],
+			guards: DATABASE_GUARDS,
+			time: 'ruled',
+		})
+
+		expect(
+			findings.some(
+				(finding) =>
+					finding.id === 'corrupted' && finding.detail === 'state is unreachable from initial',
+			),
+		).toBe(true)
+	})
+
+	it('catches a non-terminal deadlock sink through scanMatrixTransitions', () => {
+		const trapped = cloneIndexedDBMatrixWithTransitionTarget(
+			cloneIndexedDBMatrixWithDroppedRow(
+				cloneIndexedDBMatrixWithDroppedRow(INDEXEDDB_MATRIX, 'indexeddb-23'),
+				'indexeddb-24',
+			),
+			'indexeddb-20',
+			'finished',
+			'txTo',
+		)
+		const fullyTrapped = cloneIndexedDBMatrixWithDroppedRow(
+			cloneIndexedDBMatrixWithDroppedRow(trapped, 'indexeddb-25'),
+			'indexeddb-26',
+		)
+		const findings = scanMatrixTransitions(fullyTrapped, {
+			states: INDEXEDDB_TX_STATES,
+			events: INDEXEDDB_TX_EVENTS,
+			from: 'txFrom',
+			event: 'txEvent',
+			to: 'txTo',
+			initial: ['active'],
+			guards: TRANSACTION_GUARDS,
+			time: 'ruled',
+		})
+
+		expect(
+			findings.some(
+				(finding) =>
+					finding.id === 'finished' &&
+					finding.detail === 'reachable non-terminal state has no outgoing exit',
+			),
+		).toBe(true)
+	})
+
+	it('catches an ungrounded prose concept through scanMatrixSpoken', () => {
+		const mutated = cloneIndexedDBMatrixWithSpokenWhy(
+			INDEXEDDB_MATRIX,
+			'indexeddb-1',
+			'Connecting from idle after badOptions opens a database.',
+		)
+		const findings = scanMatrixSpoken(mutated, INDEXEDDB_SPOKEN_RULES)
+
+		expect(
+			findings.some((finding) => finding.id === 'indexeddb-1' && finding.rule === 'condition'),
+		).toBe(true)
 	})
 })

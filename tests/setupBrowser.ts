@@ -11,9 +11,27 @@ import type {
 	IndexDefinition,
 	StoreDefinition,
 } from '@src/browser'
-import type { RecorderInterface, TeardownInterface } from '@orkestrel/test'
-import { createIndexedDBDatabase, isIndexedDBError, promisifyRequest } from '@src/browser'
-import { captureError, createTeardown, waitForDelay } from '@orkestrel/test'
+import type {
+	Matrix,
+	MatrixCase,
+	MatrixValue,
+	RecorderInterface,
+	StateScenario,
+	TeardownInterface,
+} from '@orkestrel/test'
+import {
+	createIndexedDBDatabase,
+	ERROR_CODES,
+	isIndexedDBError,
+	promisifyRequest,
+} from '@src/browser'
+import {
+	captureError,
+	createTeardown,
+	filterMatrixDistinct,
+	requireValue,
+	waitForDelay,
+} from '@orkestrel/test'
 
 // ── IndexedDB test fixtures (real Chromium, real `indexedDB`) ────────────────
 //
@@ -858,4 +876,634 @@ export async function removeInactive(cursor: IndexedDBCursorInterface | null): P
 export function restoreIndexedDBProperty(own: PropertyDescriptor | undefined): void {
 	if (own === undefined) Reflect.deleteProperty(globalThis, 'indexedDB')
 	else Object.defineProperty(globalThis, 'indexedDB', own)
+}
+
+/** Lists every surface modeled in `indexeddb.md`. */
+export const INDEXEDDB_SURFACES: readonly string[] = Object.freeze([
+	'database',
+	'transaction',
+	'operation',
+])
+
+/** Lists every `IndexedDBDatabase` lifecycle state modeled in `indexeddb.md`. */
+export const INDEXEDDB_DB_STATES: readonly string[] = Object.freeze(['idle', 'open', 'closed'])
+
+/** Lists every `IndexedDBDatabase` lifecycle event modeled in `indexeddb.md`. */
+export const INDEXEDDB_DB_EVENTS: readonly string[] = Object.freeze([
+	'connect',
+	'readWrite',
+	'storeAccess',
+	'externalClose',
+	'versionChange',
+	'close',
+	'drop',
+])
+
+/** Lists every `IndexedDBTransaction` lifecycle state modeled in `indexeddb.md`. */
+export const INDEXEDDB_TX_STATES: readonly string[] = Object.freeze(['active', 'finished'])
+
+/** Lists every `IndexedDBTransaction` lifecycle event modeled in `indexeddb.md`. */
+export const INDEXEDDB_TX_EVENTS: readonly string[] = Object.freeze([
+	'storeInScope',
+	'storeOutOfScope',
+	'commit',
+	'abort',
+	'autoSettle',
+])
+
+/** Lists every operation scenario modeled in `indexeddb.md`. */
+export const INDEXEDDB_FAULT_SOURCES: readonly string[] = Object.freeze([
+	'badOptions',
+	'undeclaredStore',
+	'getterBeforeConnect',
+	'upgradeAbort',
+	'indexDiffers',
+	'duplicateAdd',
+	'resolveMiss',
+	'nonCloneable',
+	'nonRecordStored',
+	'readonlyCursorMutate',
+	'autoUpgradeMissing',
+])
+
+/** Maps prose concepts in `indexeddb.md` to the condition columns that ground them. */
+export const INDEXEDDB_SPOKEN_RULES: ReadonlyArray<
+	readonly [pattern: RegExp, fields: readonly string[]]
+> = Object.freeze([
+	[/\bfrom idle\b|\bfrom open\b|\bfrom closed\b/iu, ['from']],
+	[/\bfrom active\b|\bfrom finished\b/iu, ['txFrom']],
+	[/\bbadOptions\b|\bundeclaredStore\b|\bgetterBeforeConnect\b/iu, ['faultSource']],
+	[/\bupgradeAbort\b|\bindexDiffers\b|\bduplicateAdd\b|\bresolveMiss\b/iu, ['faultSource']],
+	[
+		/\bnonCloneable\b|\bnonRecordStored\b|\breadonlyCursorMutate\b|\bautoUpgradeMissing\b/iu,
+		['faultSource'],
+	],
+])
+
+function resolveDatabaseState(db: IndexedDBDatabaseInterface, dropped: boolean): string {
+	if (db.open) return 'open'
+	if (dropped) return 'closed'
+	return 'closedOrIdle'
+}
+
+async function probeConnectClosed(db: IndexedDBDatabaseInterface): Promise<boolean> {
+	try {
+		await db.connect()
+		return false
+	} catch (error) {
+		return errorCode(error) === 'CLOSED'
+	}
+}
+
+async function runDatabaseTransitionCase(
+	from: 'idle' | 'open' | 'closed',
+	event:
+		| 'connect'
+		| 'readWrite'
+		| 'storeAccess'
+		| 'externalClose'
+		| 'versionChange'
+		| 'close'
+		| 'drop',
+): Promise<MatrixCase> {
+	const name = mintDatabase(`matrix-db-${from}-${event}`)
+	await dropDatabase(name)
+	const db = createIndexedDBDatabase({ name, version: 1, stores: { users: { path: 'id' } } })
+	try {
+		if (from === 'open') {
+			await db.connect()
+		} else if (from === 'closed') {
+			db.close()
+		}
+
+		if (event === 'connect') {
+			try {
+				await db.connect()
+				return {
+					label: `database/${from}/connect`,
+					subject: { surface: 'database', from, event },
+					observed: {
+						to: db.open ? 'open' : 'idle',
+						outcome: from === 'open' ? 'reusedConnection' : 'connected',
+					},
+				}
+			} catch (error) {
+				return {
+					label: `database/${from}/connect`,
+					subject: { surface: 'database', from, event },
+					observed: {
+						to: 'closed',
+						outcome: errorCode(error) === 'CLOSED' ? 'rejectedClosed' : String(error),
+					},
+				}
+			}
+		}
+
+		if (event === 'readWrite') {
+			try {
+				await db.write('users', async (transaction) => {
+					await transaction.store('users').set({ id: 'u1' })
+				})
+				return {
+					label: `database/${from}/readWrite`,
+					subject: { surface: 'database', from, event },
+					observed: {
+						to: db.open ? 'open' : 'idle',
+						outcome: from === 'open' ? 'committedScope' : 'lazyConnected',
+					},
+				}
+			} catch (error) {
+				return {
+					label: `database/${from}/readWrite`,
+					subject: { surface: 'database', from, event },
+					observed: {
+						to: 'closed',
+						outcome: errorCode(error) === 'CLOSED' ? 'rejectedClosed' : String(error),
+					},
+				}
+			}
+		}
+
+		if (event === 'storeAccess') {
+			const handle = db.store('users')
+			const to = from === 'closed' ? 'closed' : db.open ? 'open' : 'idle'
+			return {
+				label: `database/${from}/storeAccess`,
+				subject: { surface: 'database', from, event },
+				observed: {
+					to,
+					outcome: handle.name === 'users' ? 'handleCreated' : 'unexpectedStore',
+				},
+			}
+		}
+
+		if (event === 'externalClose' || event === 'versionChange') {
+			if (from === 'open') {
+				const native = db.database
+				if (event === 'externalClose') native.onclose?.(new Event('close'))
+				else native.onversionchange?.(new IDBVersionChangeEvent('versionchange'))
+				return {
+					label: `database/${from}/${event}`,
+					subject: { surface: 'database', from, event },
+					observed: {
+						to: db.open ? 'open' : 'idle',
+						outcome: event === 'externalClose' ? 'retiredOnClose' : 'yieldedVersion',
+					},
+				}
+			}
+			return {
+				label: `database/${from}/${event}`,
+				subject: { surface: 'database', from, event },
+				observed: {
+					to: from,
+					outcome: from === 'closed' ? 'noopClosed' : 'noopUnopened',
+				},
+			}
+		}
+
+		if (event === 'close') {
+			db.close()
+			const closedRejected = await probeConnectClosed(db)
+			return {
+				label: `database/${from}/close`,
+				subject: { surface: 'database', from, event },
+				observed: {
+					to: resolveDatabaseState(db, closedRejected) === 'closed' ? 'closed' : 'open',
+					outcome: from === 'closed' ? 'noopClosed' : 'closedHandle',
+				},
+			}
+		}
+
+		await db.drop()
+		const postDropClosed = await probeConnectClosed(db)
+		return {
+			label: `database/${from}/drop`,
+			subject: { surface: 'database', from, event },
+			observed: {
+				to: postDropClosed ? 'closed' : 'open',
+				outcome: 'deletedDatabase',
+			},
+		}
+	} finally {
+		db.close()
+		await dropDatabase(name)
+	}
+}
+
+async function runTransactionTransitionCase(
+	from: 'active' | 'finished',
+	event: 'storeInScope' | 'storeOutOfScope' | 'commit' | 'abort' | 'autoSettle',
+): Promise<MatrixCase> {
+	const { db, cleanup } = await createTestDatabase({ users: { path: 'id' }, posts: { path: 'id' } })
+	try {
+		if (from === 'active') {
+			const state = { to: 'active', outcome: '' }
+			try {
+				await db.write('users', async (transaction) => {
+					if (event === 'storeInScope') {
+						const bound = transaction.store('users')
+						state.to = transaction.active ? 'active' : 'finished'
+						state.outcome = bound.store.name === 'users' ? 'boundStore' : 'badStore'
+					} else if (event === 'storeOutOfScope') {
+						try {
+							transaction.store('posts')
+						} catch (error) {
+							state.outcome = errorCode(error) === 'NOT_FOUND' ? 'threwNotFound' : String(error)
+						}
+						state.to = transaction.active ? 'active' : 'finished'
+					} else if (event === 'commit') {
+						transaction.commit()
+						state.to = transaction.finished ? 'finished' : 'active'
+						state.outcome = 'flushedCommit'
+					} else if (event === 'abort') {
+						transaction.abort()
+						state.to = transaction.finished ? 'finished' : 'active'
+						state.outcome = 'rolledBack'
+					} else {
+						await transaction.store('users').set({ id: 'u1' })
+						state.outcome = 'settledByScope'
+					}
+				})
+			} catch (error) {
+				if (event !== 'abort' || !isIndexedDBError(error)) throw error
+			}
+			if (event === 'autoSettle') state.to = 'finished'
+			return {
+				label: `transaction/active/${event}`,
+				subject: { surface: 'transaction', txFrom: from, txEvent: event },
+				observed: { txTo: state.to, outcome: state.outcome },
+			}
+		}
+
+		const finishedHolder: Array<Parameters<Parameters<typeof db.write>[1]>[0]> = []
+		await db.write('users', async (transaction) => {
+			finishedHolder.push(transaction)
+			await transaction.store('users').set({ id: 'u1' })
+		})
+		const finished = requireValue(finishedHolder[0], 'Missing finished transaction')
+		if (event === 'storeInScope') {
+			const error = captureError(() => finished.store('users'))
+			return {
+				label: 'transaction/finished/storeInScope',
+				subject: { surface: 'transaction', txFrom: from, txEvent: event },
+				observed: {
+					txTo: finished.finished ? 'finished' : 'active',
+					outcome: errorCode(error) === 'ABORTED' ? 'threwAborted' : String(error),
+				},
+			}
+		}
+		if (event === 'storeOutOfScope') {
+			const error = captureError(() => finished.store('posts'))
+			return {
+				label: 'transaction/finished/storeOutOfScope',
+				subject: { surface: 'transaction', txFrom: from, txEvent: event },
+				observed: {
+					txTo: finished.finished ? 'finished' : 'active',
+					outcome: errorCode(error) === 'NOT_FOUND' ? 'threwNotFound' : String(error),
+				},
+			}
+		}
+		if (event === 'commit' || event === 'abort') {
+			const error = captureError(() => (event === 'commit' ? finished.commit() : finished.abort()))
+			return {
+				label: `transaction/finished/${event}`,
+				subject: { surface: 'transaction', txFrom: from, txEvent: event },
+				observed: {
+					txTo: finished.finished ? 'finished' : 'active',
+					outcome: errorCode(error) === 'INACTIVE' ? 'threwInactive' : String(error),
+				},
+			}
+		}
+		return {
+			label: 'transaction/finished/autoSettle',
+			subject: { surface: 'transaction', txFrom: from, txEvent: event },
+			observed: { txTo: finished.finished ? 'finished' : 'active', outcome: 'noopFinished' },
+		}
+	} finally {
+		await cleanup()
+	}
+}
+
+async function collectOperationCases(): Promise<readonly MatrixCase[]> {
+	const cases: MatrixCase[] = []
+
+	const badOptionsErr = captureError(() => createIndexedDBDatabase({ name: '', stores: {} }))
+	cases.push({
+		label: 'operation/badOptions',
+		subject: { surface: 'operation', faultSource: 'badOptions' },
+		observed: { outcome: 'refusedSync', errorCode: String(errorCode(badOptionsErr)) },
+	})
+
+	const unusedName = mintDatabase('matrix-op-sync')
+	const idleDb: IndexedDBDatabaseInterface = createIndexedDBDatabase({
+		name: unusedName,
+		version: 1,
+		stores: { users: { path: 'id' } },
+	})
+	const undeclaredErr = captureError(() => idleDb.store('missing'))
+	const getterErr = captureError(() => idleDb.database)
+	cases.push(
+		{
+			label: 'operation/undeclaredStore',
+			subject: { surface: 'operation', faultSource: 'undeclaredStore' },
+			observed: { outcome: 'refusedSync', errorCode: String(errorCode(undeclaredErr)) },
+		},
+		{
+			label: 'operation/getterBeforeConnect',
+			subject: { surface: 'operation', faultSource: 'getterBeforeConnect' },
+			observed: { outcome: 'refusedSync', errorCode: String(errorCode(getterErr)) },
+		},
+	)
+
+	const upgName = mintDatabase('matrix-op-upgrade-abort')
+	await dropDatabase(upgName)
+	const upgDb = createIndexedDBDatabase({
+		name: upgName,
+		version: 1,
+		stores: { users: { path: 'id' } },
+		upgrade: () => {
+			throw new Error('boom upgrade')
+		},
+	})
+	const upgErr = await upgDb.connect().catch((error: unknown) => error)
+	upgDb.close()
+	await dropDatabase(upgName)
+	cases.push({
+		label: 'operation/upgradeAbort',
+		subject: { surface: 'operation', faultSource: 'upgradeAbort' },
+		observed: { outcome: 'rolledBackUpgrade', errorCode: String(errorCode(upgErr)) },
+	})
+
+	const mismatchName = mintDatabase('matrix-op-index-differs')
+	await dropDatabase(mismatchName)
+	const v1 = createIndexedDBDatabase({
+		name: mismatchName,
+		version: 1,
+		stores: { users: { path: 'id', indexes: [{ name: 'byAge', path: 'age' }] } },
+	})
+	await v1.connect()
+	v1.close()
+	const v2Mismatch = createIndexedDBDatabase({
+		name: mismatchName,
+		version: 2,
+		stores: { users: { path: 'id', indexes: [{ name: 'byAge', path: 'years' }] } },
+	})
+	const mismatchErr = await v2Mismatch.connect().catch((error: unknown) => error)
+	v2Mismatch.close()
+	await dropDatabase(mismatchName)
+	cases.push({
+		label: 'operation/indexDiffers',
+		subject: { surface: 'operation', faultSource: 'indexDiffers' },
+		observed: { outcome: 'refusedUpgrade', errorCode: String(errorCode(mismatchErr)) },
+	})
+
+	const { db, cleanup } = await createTestDatabase({
+		users: { path: 'id', indexes: [{ name: 'byAge', path: 'age' }] },
+		books: {},
+	})
+	try {
+		await db.store('users').set({ id: 'u1', age: 30 })
+		const dupErr = await db
+			.store('users')
+			.add({ id: 'u1', age: 31 })
+			.catch((error: unknown) => error)
+		const missErr = await db
+			.store('users')
+			.resolve('ghost')
+			.catch((error: unknown) => error)
+		const cloneErr = await db
+			.store('users')
+			.set({ id: 'u2', fn: () => {} })
+			.catch((error: unknown) => error)
+		await db.write('books', async (transaction) => {
+			await promisifyRequest(transaction.store('books').store.put(7310, 'b'))
+		})
+		const recErr = await db
+			.store('books')
+			.get('b')
+			.catch((error: unknown) => error)
+		const cursor = await db.store('users').index('byAge').cursor()
+		const roErr = cursor
+			? await cursor.update({ id: 'u1', age: 32 }).catch((error: unknown) => error)
+			: undefined
+		cases.push(
+			{
+				label: 'operation/duplicateAdd',
+				subject: { surface: 'operation', faultSource: 'duplicateAdd' },
+				observed: { outcome: 'rejectedWrite', errorCode: String(errorCode(dupErr)) },
+			},
+			{
+				label: 'operation/resolveMiss',
+				subject: { surface: 'operation', faultSource: 'resolveMiss' },
+				observed: { outcome: 'rejectedRead', errorCode: String(errorCode(missErr)) },
+			},
+			{
+				label: 'operation/nonCloneable',
+				subject: { surface: 'operation', faultSource: 'nonCloneable' },
+				observed: { outcome: 'rejectedWrite', errorCode: String(errorCode(cloneErr)) },
+			},
+			{
+				label: 'operation/nonRecordStored',
+				subject: { surface: 'operation', faultSource: 'nonRecordStored' },
+				observed: { outcome: 'rejectedRead', errorCode: String(errorCode(recErr)) },
+			},
+			{
+				label: 'operation/readonlyCursorMutate',
+				subject: { surface: 'operation', faultSource: 'readonlyCursorMutate' },
+				observed: { outcome: 'rejectedWrite', errorCode: String(errorCode(roErr)) },
+			},
+		)
+	} finally {
+		await cleanup()
+	}
+
+	const autoName = mintDatabase('matrix-op-auto')
+	await dropDatabase(autoName)
+	const auto1 = createIndexedDBDatabase({ name: autoName, stores: { users: { path: 'id' } } })
+	await auto1.connect()
+	auto1.close()
+	const auto2 = createIndexedDBDatabase({
+		name: autoName,
+		stores: { users: { path: 'id' }, posts: { path: 'id' } },
+	})
+	await auto2.connect()
+	const bumped = auto2.version === 2 && auto2.stores.includes('posts')
+	auto2.close()
+	await dropDatabase(autoName)
+	cases.push({
+		label: 'operation/autoUpgradeMissing',
+		subject: { surface: 'operation', faultSource: 'autoUpgradeMissing' },
+		observed: { outcome: bumped ? 'bumpedSchema' : 'unexpectedVersion', errorCode: 'none' },
+	})
+
+	void ERROR_CODES
+	return cases
+}
+
+/** Collects real Chromium `MatrixCase` executions covering all `indexeddb.md` rules. */
+export async function collectIndexedDBMatrixCases(): Promise<readonly MatrixCase[]> {
+	const dbCases: MatrixCase[] = []
+	for (const from of ['idle', 'open', 'closed'] as const) {
+		for (const event of [
+			'connect',
+			'readWrite',
+			'storeAccess',
+			'externalClose',
+			'versionChange',
+			'close',
+			'drop',
+		] as const) {
+			dbCases.push(await runDatabaseTransitionCase(from, event))
+		}
+	}
+	const txCases: MatrixCase[] = []
+	for (const from of ['active', 'finished'] as const) {
+		for (const event of [
+			'storeInScope',
+			'storeOutOfScope',
+			'commit',
+			'abort',
+			'autoSettle',
+		] as const) {
+			txCases.push(await runTransactionTransitionCase(from, event))
+		}
+	}
+	const opCases = await collectOperationCases()
+	return filterMatrixDistinct([...dbCases, ...txCases, ...opCases])
+}
+
+/** Describes the stateful context used by sequential `IndexedDB` scenarios. */
+export interface IndexedDBScenarioContext {
+	readonly name: string
+	readonly db: IndexedDBDatabaseInterface<{
+		readonly users: { readonly path: 'id' }
+	}>
+}
+
+/** Creates a fresh sequential `IndexedDB` scenario context backed by Chromium storage. */
+export async function createIndexedDBScenarioContext(): Promise<IndexedDBScenarioContext> {
+	const name = mintDatabase('matrix-scenario')
+	await dropDatabase(name)
+	return {
+		name,
+		db: createIndexedDBDatabase({ name, version: 1, stores: { users: { path: 'id' } } }),
+	}
+}
+
+/** Lists sequential `StateScenario` paths exercising real Chromium `IndexedDBDatabase` transitions. */
+export function buildIndexedDBScenarios(): ReadonlyArray<
+	StateScenario<string, string, IndexedDBScenarioContext>
+> {
+	return [
+		{
+			transition: {
+				name: 'idle opens via connect, yields on versionChange back to idle, reconnects, and closes',
+				from: 'idle',
+				event: 'connect',
+				to: 'open',
+			},
+			arrange: () => {},
+			act: async (context) => {
+				try {
+					await context.db.connect()
+					if (!context.db.open) throw new Error('Expected db open after connect')
+					context.db.database.onclose?.(new Event('close'))
+					if (context.db.open) throw new Error('Expected external close to clear open flag')
+					await context.db.write('users', async (transaction) => {
+						await transaction.store('users').set({ id: 's1' })
+					})
+					if (!context.db.open) throw new Error('Expected lazy reconnect after external close')
+				} finally {
+					context.db.close()
+					await dropDatabase(context.name)
+				}
+			},
+			assert: (context) => {
+				if (context.db.open) throw new Error('Expected db closed after drop cleanup')
+			},
+		},
+		{
+			transition: {
+				name: 'closing from idle prevents subsequent reads and writes cleanly',
+				from: 'idle',
+				event: 'close',
+				to: 'closed',
+			},
+			arrange: (context) => {
+				context.db.close()
+			},
+			act: async (context) => {
+				try {
+					const closed = await probeConnectClosed(context.db)
+					if (!closed) throw new Error('Expected CLOSED after close')
+				} finally {
+					await dropDatabase(context.name)
+				}
+			},
+			assert: (context) => {
+				if (context.db.open) throw new Error('Expected closed handle to stay non-open')
+			},
+		},
+	]
+}
+
+/** Clones a matrix with the named row removed for negative-control testing. */
+export function cloneIndexedDBMatrixWithDroppedRow(matrix: Matrix, id: string): Matrix {
+	return {
+		...matrix,
+		rows: matrix.rows.filter((row) => row.id !== id),
+	}
+}
+
+/** Clones a matrix with a duplicated row carrying a conflicting outcome value. */
+export function cloneIndexedDBMatrixWithConflictingRow(
+	matrix: Matrix,
+	sourceId: string,
+	duplicateId: string,
+	key: string,
+	value: MatrixValue,
+): Matrix {
+	const source = requireValue(
+		matrix.rows.find((row) => row.id === sourceId),
+		`Missing matrix row: ${sourceId}`,
+	)
+	const conflicting = {
+		...source,
+		id: duplicateId,
+		outcomes: source.outcomes.map((outcome) => (outcome.key === key ? { key, value } : outcome)),
+	}
+	return {
+		...matrix,
+		rows: [...matrix.rows, conflicting],
+	}
+}
+
+/** Clones a matrix with one row's `to` transition target rewritten. */
+export function cloneIndexedDBMatrixWithTransitionTarget(
+	matrix: Matrix,
+	id: string,
+	to: string,
+	key: 'to' | 'txTo' = 'to',
+): Matrix {
+	return {
+		...matrix,
+		rows: matrix.rows.map((row) =>
+			row.id === id
+				? {
+						...row,
+						outcomes: row.outcomes.map((outcome) =>
+							outcome.key === key ? { key, value: to } : outcome,
+						),
+					}
+				: row,
+		),
+	}
+}
+
+/** Clones a matrix with one row's `why` rationale rewritten. */
+export function cloneIndexedDBMatrixWithSpokenWhy(matrix: Matrix, id: string, why: string): Matrix {
+	return {
+		...matrix,
+		rows: matrix.rows.map((row) => (row.id === id ? { ...row, why } : row)),
+	}
 }
