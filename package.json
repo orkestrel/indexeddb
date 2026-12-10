@@ -1,6 +1,6 @@
 {
 	"name": "@orkestrel/indexeddb",
-	"version": "0.0.23",
+	"version": "0.0.24",
 	"description": "A typed, Promise-based wrapper over browser IndexedDB — object stores, secondary indexes, native key ranges, cursors, and versioned schema upgrades. Part of the @orkestrel line.",
 	"keywords": [
 		"browser",
@@ -68,7 +68,7 @@
 		"test:setup:browser": "vitest run --config vite.config.ts --no-cache --project setup:browser"
 	},
 	"dependencies": {
-		"@orkestrel/contract": "^0.0.29"
+		"@orkestrel/contract": "^0.0.30"
 	},
 	"devDependencies": {
 		"@microsoft/api-extractor": "^7.61.0",
