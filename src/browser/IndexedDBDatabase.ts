@@ -283,6 +283,7 @@ export class IndexedDBDatabase<
 			// Aborted when `upgradeneeded` fires, so an open that errors afterwards reads as a
 			// failed upgrade rather than a failed open.
 			const upgrading = new AbortController()
+			const upgrades: Array<Promise<void>> = []
 			const request =
 				version === undefined
 					? globalThis.indexedDB.open(this.#name)
@@ -315,21 +316,24 @@ export class IndexedDBDatabase<
 					const result = this.#upgrade?.(this.#context(database, transaction, event))
 					if (result === undefined) this.#reconcile(database, transaction, target)
 					else {
-						result
-							.then(() => this.#reconcile(database, transaction, target))
-							.catch((error: unknown) => this.#fail(failure, transaction, error))
+						upgrades.push(
+							result
+								.then(() => this.#reconcile(database, transaction, target))
+								.catch((error: unknown) => this.#fail(failure, transaction, error)),
+						)
 					}
 				} catch (error) {
 					this.#fail(failure, transaction, error)
 				}
 			})
 			request.addEventListener('success', () => {
-				if (!failure.signal.aborted) {
-					resolve(request.result)
+				if (upgrades.length === 0) {
+					this.#settleOpen(request.result, failure, resolve, reject)
 					return
 				}
-				request.result.close()
-				reject(this.#upgradeError(failure.signal.reason))
+				void Promise.all(upgrades).then(() =>
+					this.#settleOpen(request.result, failure, resolve, reject),
+				)
 			})
 			request.addEventListener('error', () => {
 				if (failure.signal.aborted) reject(this.#upgradeError(failure.signal.reason))
@@ -346,6 +350,20 @@ export class IndexedDBDatabase<
 				}
 			})
 		})
+	}
+
+	#settleOpen(
+		database: IDBDatabase,
+		failure: AbortController,
+		resolve: (value: IDBDatabase) => void,
+		reject: (reason: unknown) => void,
+	): void {
+		if (!failure.signal.aborted) {
+			resolve(database)
+			return
+		}
+		database.close()
+		reject(this.#upgradeError(failure.signal.reason))
 	}
 
 	// Whether the open database lacks a declared store or a declared index, or holds a

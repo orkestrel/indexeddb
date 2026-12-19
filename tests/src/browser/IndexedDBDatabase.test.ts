@@ -785,6 +785,36 @@ describe('IndexedDBDatabase', () => {
 			expect(await reopened.store('users').get('u1')).toEqual({ id: 'u1', name: 'ada' })
 		})
 
+		it('rejects connect() with UPGRADE and closes the connection when an async upgrade fails after auto-commit', async () => {
+			const name = mintDatabase()
+			await dropDatabase(name)
+			const failure = new Error('late async migration boom')
+			const v1 = createIndexedDBDatabase({ name, version: 1, stores: { users: { path: 'id' } } })
+			await v1.connect()
+			v1.close()
+
+			const v2 = createIndexedDBDatabase({
+				name,
+				version: 2,
+				stores: { users: { path: 'id' } },
+				upgrade: async () => {
+					await new Promise((resolve) => setTimeout(resolve, 40))
+					throw failure
+				},
+			})
+			teardown.add(async () => {
+				v2.close()
+				await dropDatabase(name)
+			})
+
+			const caught = await v2.connect().catch((error: unknown) => error)
+			expect(caught).toBeInstanceOf(IndexedDBError)
+			expect(errorCode(caught)).toBe('UPGRADE')
+			expect(isIndexedDBError(caught) ? caught.cause : undefined).toBe(failure)
+			expect(v2.open).toBe(false)
+			await dropDatabase(name)
+		})
+
 		it('preserves a synchronous undefined upgrade failure as a present cause', async () => {
 			const name = mintDatabase()
 			const failure: unknown = undefined
