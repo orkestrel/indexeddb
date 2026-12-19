@@ -50,7 +50,7 @@
 		"format": "oxfmt --config .oxfmtrc.json --write .",
 		"format:check": "oxfmt --config .oxfmtrc.json --check .",
 		"lint:check": "oxlint --config .oxlintrc.json --deny-warnings .",
-		"test": "npm run test:src && npm run test:policy && npm run test:config && npm run test:setup && npm run test:setup:browser && npm run test:guides",
+		"test": "npm run test:src && npm run test:policy && npm run test:config && npm run test:setup && npm run test:setup:browser && npm run test:guides && npm run test:tree",
 		"test:src": "vitest run --config vite.config.ts --no-cache --project src:browser",
 		"test:src:browser": "vitest run --config vite.config.ts --no-cache --project src:browser",
 		"test:policy": "vitest run --config vite.config.ts --no-cache --project policy",
@@ -65,7 +65,8 @@
 		"test:bench": "vitest bench --config vite.config.ts --no-cache --project \"probe (bench)\" --project bench:browser --mode benchmark",
 		"prepack": "npm run build",
 		"test:setup": "vitest run --config vite.config.ts --no-cache --project setup",
-		"test:setup:browser": "vitest run --config vite.config.ts --no-cache --project setup:browser"
+		"test:setup:browser": "vitest run --config vite.config.ts --no-cache --project setup:browser",
+		"test:tree": "vitest run --config vite.config.ts --no-cache --project tree"
 	},
 	"dependencies": {
 		"@orkestrel/contract": "^0.0.31"
@@ -76,12 +77,13 @@
 		"@orkestrel/guide": "^0.0.40",
 		"@orkestrel/probe": "^0.0.38",
 		"@orkestrel/scaffold": "^0.0.165",
-		"@orkestrel/test": "^0.0.60",
+		"@orkestrel/test": "^0.0.62",
 		"@types/node": "^26.6.12",
 		"@vitest/browser-playwright": "^5.1.2",
 		"oxfmt": "^0.82.0",
 		"oxlint": "1.96.0",
 		"playwright": "^1.66.0",
+		"tla": "0.0.22",
 		"typescript": "^7.0.2",
 		"vite": "^8.4.2",
 		"vitest": "^5.1.2"

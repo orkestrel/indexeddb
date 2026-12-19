@@ -16,7 +16,13 @@ import {
 	INDEXEDDB_TX_EVENTS,
 	INDEXEDDB_TX_STATES,
 } from './setupBrowser.js'
-import { readIndexedDBMatrix } from './setupServer.js'
+import {
+	readIndexedDBMatrix,
+	TLA_CASES,
+	TLA_FIXTURES_DIRECTORY,
+	WORKSPACE_ROOT,
+} from './setupServer.js'
+import { existsSync } from 'node:fs'
 
 describe('indexeddb matrix structural verification', () => {
 	it('passes structural, conflict, transition, catalog, and spoken scans in Node', () => {
@@ -54,5 +60,12 @@ describe('indexeddb matrix structural verification', () => {
 		expect(scanMatrixUnlisted(matrix, 'surface', INDEXEDDB_SURFACES)).toEqual([])
 		expect(scanMatrixUnlisted(matrix, 'faultSource', INDEXEDDB_FAULT_SOURCES)).toEqual([])
 		expect(scanMatrixSpoken(matrix, INDEXEDDB_SPOKEN_RULES)).toEqual([])
+	})
+
+	it('points at existing workspace and TLA fixture directories with frozen cases', () => {
+		expect(existsSync(WORKSPACE_ROOT)).toBe(true)
+		expect(existsSync(TLA_FIXTURES_DIRECTORY)).toBe(true)
+		expect(Object.isFrozen(TLA_CASES)).toBe(true)
+		expect(TLA_CASES.length).toBeGreaterThan(0)
 	})
 })
