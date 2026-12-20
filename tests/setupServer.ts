@@ -1,4 +1,5 @@
 import type { Matrix, TLACase } from '@orkestrel/test'
+import { resolveRoot } from '@orkestrel/test'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readMatrix } from '@orkestrel/test/server'
@@ -12,7 +13,7 @@ export function readIndexedDBMatrix(): Matrix {
 }
 
 /** Resolves the workspace root directory for citation checks in `tests/tree.test.ts`. */
-export const WORKSPACE_ROOT: string = join(import.meta.dirname, '..')
+export const WORKSPACE_ROOT: string = fileURLToPath(resolveRoot(import.meta))
 
 /** Resolves the directory containing tracked TLA-ts specifications. */
 export const TLA_FIXTURES_DIRECTORY: string = join(import.meta.dirname, 'fixtures', 'tla')
