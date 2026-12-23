@@ -1512,15 +1512,15 @@ export async function recordTransactions(
 }
 
 /**
- * Builds an unconnected database handle under a unique name, and adds a cleanup that closes
- * and deletes it to `teardown` — the opener for a test that measures the connect itself.
+ * Creates an idle database handle under a unique name, and adds a cleanup that closes and
+ * deletes it to `teardown`, for a test that measures the connect itself.
  *
  * @param teardown - The teardown list that closes and deletes the database
  * @param stores - The store schema
  * @param version - A pinned schema version, or omitted for auto-managed mode
  * @returns The handle, not yet connected
  */
-export function openDatabase<const Stores extends IndexedDBSchema>(
+export function createIdleDatabase<const Stores extends IndexedDBSchema>(
 	teardown: TeardownInterface,
 	stores: Stores,
 	version?: number,

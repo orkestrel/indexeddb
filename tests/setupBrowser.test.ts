@@ -1,5 +1,11 @@
 import type { StoreDefinition } from '@src/browser'
-import { createIndexedDBDatabase, ERROR_CODES, IndexedDBError } from '@src/browser'
+import type { TransactionReading } from './setupBrowser.js'
+import {
+	createIndexedDBDatabase,
+	ERROR_CODES,
+	IndexedDBError,
+	promisifyTransaction,
+} from '@src/browser'
 import { isFunction } from '@orkestrel/contract'
 import { createRecorder, createTeardown, executeScenarios } from '@orkestrel/test'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -8,10 +14,12 @@ import {
 	collectIndexedDBMatrixCases,
 	createChangingOptions,
 	createDatabaseCleanup,
+	createIdleDatabase,
 	createIndexedDBScenarioContext,
 	createShiftingOptions,
 	createShiftingStores,
 	createTestDatabase,
+	createTransactionPatch,
 	drainCursor,
 	dropDatabase,
 	errorCode,
@@ -25,6 +33,7 @@ import {
 	readIndexes,
 	readRecordClaim,
 	readStores,
+	recordTransactions,
 	REFUSED_OPTIONS,
 	removeInactive,
 	restoreIndexedDBProperty,
@@ -397,6 +406,86 @@ describe('setupBrowser — IndexedDB storage and matrix helpers', () => {
 			await expect(
 				executeScenarios(scenarios, createIndexedDBScenarioContext),
 			).resolves.toBeUndefined()
+		})
+	})
+
+	describe('createTransactionPatch', () => {
+		it('records one reading per call and returns the transaction the native method opens', async () => {
+			const { db, cleanup } = await createTestDatabase(SEED_STORE_STORES)
+			teardown.add(cleanup)
+			const readings: TransactionReading[] = []
+			const patch = createTransactionPatch(IDBDatabase.prototype.transaction, readings)
+			const write = patch.call(db.database, ['users'], 'readwrite')
+			const read = patch.call(db.database, 'users')
+			expect(readings).toEqual([
+				{ stores: ['users'], mode: 'readwrite' },
+				{ stores: ['users'], mode: 'readonly' },
+			])
+			expect([write.mode, read.mode]).toEqual(['readwrite', 'readonly'])
+			await Promise.all([promisifyTransaction(write), promisifyTransaction(read)])
+		})
+	})
+
+	describe('recordTransactions', () => {
+		it('reads a native transaction the test opens itself, and none from a no-op', async () => {
+			const { db, cleanup } = await createTestDatabase(SEED_STORE_STORES)
+			teardown.add(cleanup)
+			const opened = await recordTransactions(() =>
+				Promise.all([
+					promisifyTransaction(db.database.transaction(['users'], 'readwrite')),
+					promisifyTransaction(db.database.transaction('users')),
+				]),
+			)
+			expect(opened).toEqual([
+				{ stores: ['users'], mode: 'readwrite' },
+				{ stores: ['users'], mode: 'readonly' },
+			])
+			const idle = await recordTransactions(() => Promise.resolve(db.name))
+			expect(idle).toEqual([])
+		})
+
+		it('restores the native method after a run that throws', async () => {
+			const native = IDBDatabase.prototype.transaction
+			const caught = await recordTransactions(() => Promise.reject(new Error('boom'))).catch(
+				(error: unknown) => error,
+			)
+			expect(caught).toBeInstanceOf(Error)
+			expect(IDBDatabase.prototype.transaction).toBe(native)
+		})
+
+		it('restores the native method after a run that settles', async () => {
+			const native = IDBDatabase.prototype.transaction
+			await recordTransactions(() => Promise.resolve())
+			expect(IDBDatabase.prototype.transaction).toBe(native)
+		})
+	})
+
+	describe('createIdleDatabase', () => {
+		it('returns an idle handle under a name no earlier call returned', () => {
+			const first = createIdleDatabase(teardown, SEED_STORE_STORES)
+			const second = createIdleDatabase(teardown, SEED_STORE_STORES)
+			expect([first.open, second.open]).toEqual([false, false])
+			expect(second.name).not.toBe(first.name)
+		})
+
+		it('pins the version it is given, and leaves the version auto-managed without one', async () => {
+			const pinned = createIdleDatabase(teardown, SEED_STORE_STORES, 3)
+			const managed = createIdleDatabase(teardown, SEED_STORE_STORES)
+			await pinned.connect()
+			await managed.connect()
+			expect([pinned.version, managed.version]).toEqual([3, 1])
+		})
+
+		it('adds a cleanup that closes the handle and deletes its database', async () => {
+			const db = createIdleDatabase(teardown, SEED_STORE_STORES)
+			const name = db.name
+			await db.store('users').set({ id: 'a', n: 1 })
+			await teardown.destroy()
+			expect(db.open).toBe(false)
+			const again = createIndexedDBDatabase({ name, stores: SEED_STORE_STORES })
+			teardown.add(createDatabaseCleanup(again, name))
+			await again.connect()
+			expect(await again.store('users').count()).toBe(0)
 		})
 	})
 })
