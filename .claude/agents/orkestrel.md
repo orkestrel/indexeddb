@@ -58,7 +58,7 @@ so network-controlled descriptions never enter agent instruction context.
 | `@orkestrel/database`   | `0.0.38`  | L2    |
 | `@orkestrel/emitter`    | `0.0.24`  | L1    |
 | `@orkestrel/form`       | `0.0.27`  | L2    |
-| `@orkestrel/foundry`    | `0.0.5`   | L8    |
+| `@orkestrel/foundry`    | `0.0.6`   | L8    |
 | `@orkestrel/guide`      | `0.0.43`  | L4    |
 | `@orkestrel/html`       | `0.0.29`  | L1    |
 | `@orkestrel/image`      | `0.0.7`   | L2    |
@@ -86,7 +86,7 @@ so network-controlled descriptions never enter agent instruction context.
 | `@orkestrel/reason`     | `0.0.32`  | L2    |
 | `@orkestrel/relation`   | `0.0.37`  | L3    |
 | `@orkestrel/router`     | `0.0.32`  | L2    |
-| `@orkestrel/scaffold`   | `0.0.175` | L5    |
+| `@orkestrel/scaffold`   | `0.0.176` | L5    |
 | `@orkestrel/sea`        | `0.0.32`  | L3    |
 | `@orkestrel/server`     | `0.0.38`  | L3    |
 | `@orkestrel/sqlite`     | `0.0.26`  | L1    |
